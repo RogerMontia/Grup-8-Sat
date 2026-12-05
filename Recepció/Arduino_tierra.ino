@@ -1,40 +1,62 @@
-#include <SoftwareSerial.h>   // Permite comunicarse con el Arduino satelite
 
-SoftwareSerial tierra (10, 11);  // Pines RX y TX de la comunicacion
+#include <SoftwareSerial.h>
 
-const int ledAlarma = 12;  // Pin del LED de alarma
-const unsigned long tiempoMaximo = 5000;   // Tiempo maximo sin recibir mensajes
-unsigned long ultimoMensaje = 0;   // Momento del ultimo mensaje recibido
-bool alarmaActiva = false;   // Indica si la alarma esta activada
-String mensaje = "";   // Guarda el mensaje recibido
+// Comunicacion con el modulo LoRa
+SoftwareSerial lora(10, 11); // RX, TX
+
+// LED de alarma
+const int ledAlarma = 12;
+
+// Control de comunicacion
+const unsigned long tiempoMaximo = 5000;
+unsigned long ultimoMensaje = 0;
+
+bool alarmaComunicacion = false;
+bool alarmaSensor = false;
+
+String mensaje = "";
 
 void setup() {
-  Serial.begin(9600);   // Comunicacion con el ordenador por USB
-  tierra.begin(9600);   // Comunicacion con el Arduino satelite
+  Serial.begin(9600);
+  lora.begin(9600);
+
   pinMode(ledAlarma, OUTPUT);
-  digitalWrite(ledAlarma, LOW);   // Empezar con el LED apagado
+  digitalWrite(ledAlarma, LOW);
+
+  ultimoMensaje = millis();
 }
 
 void loop() {
-  while (tierra.available() > 0) {
-    char dato = tierra.read();
+
+  // Recibir ordenes desde Python y enviarlas por LoRa
+  while (Serial.available() > 0) {
+    char dato = Serial.read();
+    lora.write(dato);
+  }
+
+  // Recibir mensajes del satelite por LoRa
+  while (lora.available() > 0) {
+    char dato = lora.read();
 
     if (dato == '\n') {
       mensaje.trim();
 
       if (mensaje.length() > 0) {
-        ultimoMensaje = millis();
 
-        // Enviar el mensaje a Python
+        // Enviar mensaje a Python
         Serial.println(mensaje);
 
-        // Si el satelite envia una alarma
-        if (mensaje.indexOf("ALARMA") >= 0) {
-          alarmaActiva = true;
+        ultimoMensaje = millis();
+        alarmaComunicacion = false;
+
+        // Comprobar errores del sensor
+        if (mensaje == "3:" || mensaje == "ALARMA") {
+          alarmaSensor = true;
         }
-        // Si vuelve a llegar una temperatura
-        else if (mensaje.indexOf("T:") >= 0) {
-          alarmaActiva = false;
+
+        // Si vuelve a recibir temperatura, el sensor funciona
+        else if (mensaje.startsWith("1:")) {
+          alarmaSensor = false;
         }
       }
 
@@ -46,17 +68,15 @@ void loop() {
   }
 
   // Comprobar si se ha perdido la comunicacion
-  if (ultimoMensaje != 0 && millis() - ultimoMensaje >= tiempoMaximo) {
-    alarmaActiva = true;
-    digitalWrite(ledAlarma, HIGH);  // Encender el LED inmediatamente
-    Serial.println("ALARMA: Se ha perdido la comunicacion con el satelite");
-    delay(3000); 
+  if (millis() - ultimoMensaje >= tiempoMaximo) {
+    alarmaComunicacion = true;
   }
 
-   
-  if (alarmaActiva == false) {    // Apagar el LED segun el estado de la alarma
-    digitalWrite(ledAlarma, LOW); 
+  // Encender el LED si hay alguna alarma
+  if (alarmaComunicacion || alarmaSensor) {
+    digitalWrite(ledAlarma, HIGH);
   }
-
+  else {
+    digitalWrite(ledAlarma, LOW);
+  }
 }
-
