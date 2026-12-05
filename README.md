@@ -65,7 +65,7 @@ El mòdul LoRa també es comunica per UART, així que el codi continua fent serv
 
 ### Configuració dels mòduls LoRa
 
-Si hi ha diversos grups provant LoRa alhora, una estació de terra pot rebre els missatges del satèl·lit d'un altre grup. Per evitar-ho hem configurat els nostres mòduls amb **[REVISAR: freqüència i/o identificador de xarxa]**.
+Si hi ha diversos grups provant LoRa alhora, una estació de terra pot rebre els missatges del satèl·lit d'un altre grup. Per evitar-ho hem configurat els nostres mòduls amb 447Hz.
 
 1. Connecta el mòdul LoRa a l'ordinador amb l'adaptador USB-C.
 2. Obre el programa **DRF Tool** ([descàrrega](https://www.instructables.com/Make-Lora-Node-and-Lora-Gateway-by-Using-DORJI-DRF/)).
