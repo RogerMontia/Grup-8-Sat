@@ -27,7 +27,7 @@ El satèl·lit mesura la temperatura i la humitat (DHT11) i la distància als ob
 | `Arduino_satelite.ino` | Arduino del satèl·lit: llegeix els sensors, mou el servo, simula l'òrbita i envia les dades. |
 | `Arduino_tierra/Arduino_tierra.ino` | Arduino de terra: rep les dades, les passa a l'ordinador, envia les ordres al satèl·lit i controla el LED. |
 | `python_tierra.py` | Interfície gràfica: gràfiques, radar, òrbita, controls i registre d'esdeveniments. |
-| `registre_events.txt` | Fitxer on es guarden els esdeveniments. Es crea automàticament. <!-- REVISAR: nom real del fitxer --> |
+| `registre_events.txt` | Fitxer on es guarden els esdeveniments. Es crea automàticament.
 | `tests/` | Tests unitaris. |
 
 ## Connexions
@@ -56,10 +56,10 @@ Cada Arduino porta el seu mòdul LoRa (xip SX1276), connectat igual a les dues p
 |---|---|
 | Pin 5 (TXD) | Pin 10 (RX) |
 | Pin 4 (RXD) | Pin 11 (TX), **a través d'un divisor de tensió** |
-| VCC | <!-- REVISAR: 3,3 V o 5 V segons el kit --> |
+| VCC | < 3,3 V o 5 V segons el kit --> |
 | GND | GND |
 
-El mòdul LoRa treballa a 3,3 V i l'Arduino a 5 V. Rebre 3,3 V pel pin RX no és un problema per a l'Arduino, però enviar 5 V al RXD del mòdul el pot fer funcionar malament. Per això el senyal del pin 11 passa per un divisor de tensió que el redueix a uns 3,3 V. <!-- REVISAR: indicar els valors de les resistències -->
+El mòdul LoRa treballa a 3,3 V i l'Arduino a 5 V. Rebre 3,3 V pel pin RX no és un problema per a l'Arduino, però enviar 5 V al RXD del mòdul el pot fer funcionar malament. Per això el senyal del pin 11 passa per un divisor de tensió que el redueix a uns 3,3 V.
 
 El mòdul LoRa també es comunica per UART, així que el codi continua fent servir `SoftwareSerial` als mateixos pins. No cal canviar el codi per passar del cable a LoRa.
 
@@ -98,7 +98,7 @@ Si hi ha diversos grups provant LoRa alhora, una estació de terra pot rebre els
 - **Iniciar / Parar / Reanudar**: comença, atura o continua l'enviament de dades.
 - **Període de temperatura i humitat**: cada quants segons s'envien les dades del DHT11.
 - **Període del radar**: cada quants segons es mesura la distància (en mode fix).
-- **Període de la posició**: cada quants segons s'envia la posició. <!-- REVISAR -->
+- **Període de la posició**: cada quants segons s'envia la posició. 
 - **Orientació**: angle fix del sensor de distància, de 0 a 180 graus.
 - **Mode radar**: fix (mira a l'angle triat) o rastreig (escombrat continu de 0 a 180 graus).
 - **Càlcul de la mitjana**: al satèl·lit o a l'ordinador.
@@ -114,7 +114,7 @@ Totes les gràfiques estan integrades a la finestra i s'actualitzen en temps rea
 
 ### Registre d'esdeveniments
 
-- **Observacions**: escriu el text i prem **[REVISAR: nom del botó]** per guardar-lo.
+- **Observacions**: escriu el text i prem el botó per guardar-lo.
 - **Consulta**: tria el dia i el tipus d'esdeveniment per veure només els que t'interessen.
 
 ## Protocol d'aplicació
@@ -130,7 +130,7 @@ Tots els missatges són text acabat en salt de línia. Tenen la forma `codi:dada
 | `3:` | Fallada del sensor de temperatura i humitat |
 | `4:mitjana` | Mitjana de temperatura calculada al satèl·lit |
 | `5:` | Batec: s'envia cada segon per indicar que el satèl·lit funciona |
-| `6:temps:x:y:z` | Posició del satèl·lit en metres <!-- REVISAR: codi i format reals --> |
+| `6:temps:x:y:z` | Posició del satèl·lit en metres |
 | `ALARMA` | El sensor porta 5 segons fallant o la temperatura passa de 31 ºC |
 
 ### De terra al satèl·lit
@@ -145,8 +145,8 @@ Tots els missatges són text acabat en salt de línia. Tenen la forma `codi:dada
 | `5:0` / `5:1` | Mitjana calculada a terra (0) o al satèl·lit (1) |
 | `7:0` / `7:1` | Radar en mode fix (0) o rastreig (1) |
 | `8:segons` | Període del radar |
-| `[REVISAR]` | Parar / reprendre l'enviament de la posició |
-| `[REVISAR]` | Període de la posició |
+| Parar / reprendre l'enviament de la posició |
+| Període de la posició |
 
 ## Detecció d'errors (checksum)
 
@@ -155,13 +155,12 @@ Un missatge pot arribar alterat: un bit es perd o canvia de valor pel camí. Aix
 Per detectar-ho, cada missatge porta un **checksum**:
 
 1. L'emissor suma tots els bytes del missatge i es queda amb el resultat mòdul 256 (perquè càpiga en un byte).
-2. L'afegeix al final, separat per `*`. <!-- REVISAR: separador i format reals -->
+2. L'afegeix al final, separat per `*`. <-- : separador i format reals -->
 3. El receptor separa el checksum, el torna a calcular i el compara amb el que ha rebut.
 4. Si no coincideixen, el missatge es descarta i es registra una alarma de **missatge corrupte**.
 
 Exemple: el missatge `5:` té els bytes `'5'` = 53 i `':'` = 58. La suma és 111, de manera que s'envia `5:*111`.
 
-**Com ho hem provat:** [REVISAR: explicar com s'altera el missatge al satèl·lit després de calcular el checksum i abans d'enviar-lo].
 
 ## Posició del satèl·lit
 
@@ -186,7 +185,7 @@ Si arriben tres mitjanes seguides per sobre de la temperatura màxima, salta una
 | Situació | Què passa |
 |---|---|
 | El sensor DHT11 falla 5 segons o passa de 31 ºC | El satèl·lit envia `ALARMA` |
-| El sensor de distància no rep eco | [REVISAR: com s'avisa a terra] |
+| El sensor de distància no rep eco | com s'avisa a terra] |
 | Tres mitjanes seguides superen el màxim | Alarma a la interfície |
 | Arriba un missatge amb el checksum incorrecte | Es descarta i es registra una alarma de missatge corrupte |
 | Terra no rep res durant 5 segons | S'encén el LED de pèrdua de comunicació. S'apaga quan tornen a arribar dades. |
@@ -210,7 +209,6 @@ Cada esdeveniment té la data i l'hora, el tipus i una descripció. Es guarden e
 2026-12-05 10:33:02;ALARMA;Missatge corrupte
 2026-12-05 10:40:47;OBSERVACIO;Surto un moment a dinar
 ```
-<!-- REVISAR: format real del fitxer -->
 
 Des de la interfície es poden consultar filtrant per dia i per tipus.
 
@@ -219,7 +217,8 @@ Des de la interfície es poden consultar filtrant per dia i per tipus.
 La carpeta `tests/` conté els tests unitaris:
 
 - Sensor de distància
-- [REVISAR: afegir els tests de la versió 3, per exemple el càlcul del checksum o el registre d'esdeveniments]
+- Mòdul LoRa
+- Tests Python Terra
 
 ## Ús de la IA
 
