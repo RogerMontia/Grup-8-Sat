@@ -8,7 +8,7 @@ El satèl·lit mesura la temperatura i la humitat (DHT11) i la distància als ob
 
 - Versió 1: https://www.youtube.com/watch?v=b4j67Jj1C08
 - Versió 2: https://www.youtube.com/watch?v=dPbrPl-H-1Q
-- Versió 3: <!-- REVISAR: afegir l'enllaç --> *(pendent)*
+- Versió 3: https://youtu.be/G9eN251NBMU
 
 ## Versions
 
