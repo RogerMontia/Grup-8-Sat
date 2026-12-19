@@ -38,11 +38,14 @@ El satèl·lit mesura la temperatura i la humitat (DHT11) i la distància als ob
 | `Recepció/Arduino_tierra.ino` | Arduino de terra: fa de pont entre la ràdio i l'ordinador i controla els LEDs i el brunzidor. |
 | `Recepció/python_tierra.py` | Interfície gràfica: gràfiques, radar, òrbita, controls, registre d'esdeveniments i TinyGS. |
 | `requirements.txt` | Llibreries de Python necessàries. |
-| `Tests/` | Programes de prova. |
+| [`Tests/`](Tests/README.md) | Programes de prova, amb una guia per fer-los servir. |
+| `img/` | Imatges d'aquest README. |
 
 El programa crea la carpeta `Datos/` i hi guarda les mesures, les alarmes i els esdeveniments (`eventos.txt`).
 
 ## Connexions
+
+![Esquema de connexions del satèl·lit i de l'estació de terra](img/connexions.png)
 
 ### Satèl·lit
 
@@ -117,6 +120,8 @@ Per rebre paquets de satèl·lits reals cal una estació TinyGS pròpia. Posa el
 
 ## Ús de la interfície
 
+![Finestra principal, amb els controls i les gràfiques de temperatura](img/interficie.png)
+
 ### Control
 
 - **Iniciar / Parar / Reanudar**: comença, atura o continua l'enviament de dades.
@@ -136,7 +141,15 @@ Totes les gràfiques estan integrades a la finestra i s'actualitzen en temps rea
 - **Òrbita**: vista en 3D i projecció en 2D sobre el pla X-Y.
 - **Satèl·lit real**: paquets rebuts de TinyGS i potència del senyal de cadascun.
 
+| Radar | Satèl·lit real (TinyGS) |
+|---|---|
+| ![Radar amb els obstacles detectats](img/radar.png) | ![Paquet rebut del satèl·lit Surveillance-433](img/tinygs.png) |
+
+![Òrbita del satèl·lit en 3D i en 2D](img/orbita.png)
+
 ### Registre d'esdeveniments
+
+![Finestra del registre d'esdeveniments](img/esdeveniments.png)
 
 - **Observacions**: escriu el text i prem el botó per guardar-lo.
 - **Consulta**: tria el dia i el tipus d'esdeveniment per veure només els que t'interessen.
@@ -250,15 +263,23 @@ Des de la interfície es poden consultar filtrant per dia, per hora i per tipus.
 
 ## Tests
 
-La carpeta `Tests/` conté els programes de prova:
+Cada test prova una sola part del sistema, per trobar ràpidament un cable mal posat o un component que falla. La [guia dels tests](Tests/README.md) explica com fer-los servir.
 
-- Sensor de distància
-- Mòdul LoRa
-- Tests Python Terra
-- `Test_Alarmas`: LEDs i brunzidor de l'Arduino de terra
+| Test | Què comprova |
+|---|---|
+| `Test_Sensor_Distancia` | El sensor HC-SR04, amb calibratge a 20 cm |
+| `Test_LoRa_Satelit` i `Test_LoRa_Terra` | L'enllaç de ràdio entre les dues plaques |
+| `Test_Alarmas` | Els 4 LEDs i el brunzidor de terra |
+| `Interficies_antigues` | Primeres versions de la interfície, per a les proves inicials |
 
-## Ús de la IA
+## Declaració d'ús de la IA
 
-Hem fet servir la IA (principalment Claude i ChatGPT) per resoldre errors del codi que el grup no havia pogut solucionar.
+### Com l'hem fet servir
 
+Hem fet servir principalment Claude i ChatGPT.
 
+| Part | Ús de la IA |
+|---|---|
+| Codi | Resoldre errors que el grup no havia pogut solucionar |
+| Repositori | Redactar i ordenar aquest README i la carpeta de tests, i dibuixar l'esquema de connexions |
+| Vídeo final | Muntatge, subtítols i guió de veu |
