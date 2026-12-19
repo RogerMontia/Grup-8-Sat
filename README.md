@@ -281,5 +281,5 @@ Hem fet servir principalment Claude i ChatGPT.
 | Part | Ús de la IA |
 |---|---|
 | Codi | Resoldre errors que el grup no havia pogut solucionar |
-| Repositori | Redactar i ordenar aquest README i la carpeta de tests, i dibuixar l'esquema de connexions |
-| Vídeo final | Muntatge, subtítols i guió de veu |
+| Repositori |Dibuix de l'esquema de connexions i ordenar carpetes del repositori |
+| Vídeo final | Idea del muntatge del video|
