@@ -2,35 +2,27 @@
 #include <SoftwareSerial.h>
 #include <Servo.h>
 
-// -------------------- SENSORES Y PINES --------------------
-
 #define DHTPIN 2
 #define DHTTYPE DHT11
-#define TRIG 4      
+#define TRIG 4
 #define ECHO 5
 #define PIN_SERVO 3
 
 DHT dht(DHTPIN, DHTTYPE);
-
 SoftwareSerial tierra(10, 11);
 Servo servo;
 
-// Constants
-const double G = 6.67430e-11;  // Gravitational constant (m^3 kg^-1 s^-2)
-const double M = 5.97219e24;   // Mass of Earth (kg)
-const double R_EARTH = 6371000;  // Radius of Earth (meters)
-const double ALTITUDE = 400000;  // Altitude of satellite above Earth's surface (meters)
-const double EARTH_ROTATION_RATE = 7.2921159e-5;  // Earth's rotational rate (radians/second)
-const unsigned long MILLIS_BETWEEN_UPDATES = 1000; // Time in milliseconds between each orbit simulation update
-const double  TIME_COMPRESSION = 90.0; // Time compression factor (90x)
+const double G = 6.67430e-11;
+const double M = 5.97219e24;
+const double R_EARTH = 6371000;
+const double ALTITUDE = 400000;
+const double EARTH_ROTATION_RATE = 7.2921159e-5;
+const unsigned long MILLIS_BETWEEN_UPDATES = 15000;
+const double TIME_COMPRESSION = 9.0;
 
-// Variables
-unsigned long nextUpdate; // Time in milliseconds when the next orbit simulation update should occur
-double real_orbital_period;  // Real orbital period of the satellite (seconds)
-double r;  // Total distance from Earth's center to satellite (meters)
-
-
-// -------------------- VARIABLES GENERALES --------------------
+unsigned long nextUpdate;
+double real_orbital_period;
+double r;
 
 int periodoTH = 3;
 int periodoDistancia = 3;
@@ -38,617 +30,526 @@ int orientacion = 90;
 
 bool enviandoDatos = false;
 bool radarActivo = false;
-
 bool falloDetectado = false;
 bool alarmaEnviada = false;
-
 bool modoRastreo = false;
 bool calcularMediaSat = false;
-
 bool Simulacion = false;
-// -------------------- CONTROL DEL TIEMPO --------------------
+bool corromperSiguienteMensaje = false;
 
 unsigned long proximaLectura = 0;
 unsigned long momentoAlarma = 0;
-unsigned long ultimoLatido = 0;
-
+unsigned long ultimoEnvio = 0;
 unsigned long proximaMedicionRadar = 0;
 unsigned long proximoMovimientoServo = 0;
 
-const unsigned long intervaloMovimientoServo = 20;
-const unsigned long intervaloMedicionRastreo = 350;
-int ultimoAnguloOrdenado = -1;
+const unsigned long separacionMinimaEnvios = 2000;
+const unsigned long periodoLatido = 20000;
+const unsigned long intervaloMovimientoServo = 100;   // 1 grau cada 100 ms: mateixa velocitat que abans (2 graus cada 200 ms) pero mes suau
+const unsigned long intervaloMedicionRastreo = 2000;
 
-// -------------------- VARIABLES DE LA MEDIA --------------------
+String ackPendiente = "";
+String mediaPendiente = "";
 
-// -------------------- VARIABLES DE LA MEDIA --------------------
-
-// Cola circular que almacena las ultimas 10 temperaturas
 float ultimasTemperaturasSat[10];
-
 float sumaTemperaturas = 0;
 int numeroTemperaturas = 0;
-
-// Indica la posicion donde se guardara la siguiente temperatura
 int indiceTemperatura = 0;
-
-// -------------------- VARIABLES DEL RADAR --------------------
 
 int anguloRadar = 90;
 int direccionRadar = 1;
+int ultimoAnguloOrdenado = -1;
 
+bool CanalLibre() {
+    return millis() - ultimoEnvio >= separacionMinimaEnvios;
+}
 
-// -------------------- RECEPCION DE COMANDOS --------------------
+// ------------------------------------------------------------
+// Evitar els "espasmes" del servo
+// La llibreria Servo fa el pols del servo amb interrupcions. Mentre
+// SoftwareSerial envia un byte (~1 ms) o el DHT11 llegeix (~5 ms), les
+// interrupcions estan aturades i el pols surt mes llarg: el servo fa un
+// petit salt. Per evitar-ho, el servo es "pausa" (sense polsos, es queda
+// quiet on es) mentre s'envia per radio o es llegeix el DHT, i despres
+// es torna a activar a la mateixa posicio.
+// ------------------------------------------------------------
+bool servoPausado = false;
 
-String comando = "";
+void PausarServo() {
+    if (!servo.attached()) return;
 
-// ---------------- CHECKSUM ----------------
+    // Esperar que acabi el pols actual (dura com a molt 2,4 ms);
+    // si es talles a mitges, el servo faria un salt
+    unsigned long inicio = micros();
+    while (digitalRead(PIN_SERVO) == HIGH && micros() - inicio < 3000) {}
 
-// Cuando se activa, el siguiente mensaje enviado se altera
-// despues de calcular su checksum. Se usa solo para probar.
-bool corromperSiguienteMensaje = false;
+    servo.detach();
+    digitalWrite(PIN_SERVO, LOW);
+    servoPausado = true;
+}
 
-// ============================================================
-//                         SETUP
-// ============================================================
+void ReanudarServo() {
+    if (!servoPausado) return;
+    servo.attach(PIN_SERVO);   // recorda l'ultim angle de servo.write()
+    servoPausado = false;
+}
 
 void setup() {
-
     Serial.begin(9600);
     tierra.begin(9600);
-
     dht.begin();
 
-    // Arranque siempre en modo fijo y a 90 grados
-    orientacion = 90;
-    anguloRadar = 90;
-    modoRastreo = false;
-    radarActivo = false;
+    pinMode(TRIG, OUTPUT);
+    pinMode(ECHO, INPUT);
+    digitalWrite(TRIG, LOW);
 
-    // Conectar el servo y llevarlo a su posicion inicial
     servo.attach(PIN_SERVO);
     servo.write(90);
     ultimoAnguloOrdenado = 90;
     delay(700);
 
-    pinMode(TRIG, OUTPUT);
-    pinMode(ECHO, INPUT);
-
-    digitalWrite(TRIG, LOW);
-
-    anguloRadar = orientacion;
+    nextUpdate = MILLIS_BETWEEN_UPDATES;
+    r = R_EARTH + ALTITUDE;
+    real_orbital_period = 2 * PI * sqrt(pow(r, 3) / (G * M));
 
     proximaLectura = millis();
     proximaMedicionRadar = millis();
 
-    Serial.println("Arduino satelite iniciado");
-    
-    nextUpdate = MILLIS_BETWEEN_UPDATES;
-    
-    r = R_EARTH + ALTITUDE;
-    real_orbital_period = 2 * PI * sqrt(pow(r, 3) / (G * M)); 
+    Serial.println("\n============================================");
+    Serial.println("             SATELITE");
+    Serial.println("============================================");
+    Serial.println("Sistema iniciado. Esperando comandos...\n");
 }
 
-
-// ============================================================
-//                          LOOP
-// ============================================================
-
 void loop() {
-    unsigned long currentTime = millis();
-    if(currentTime>nextUpdate) {
-        simulate_orbit(currentTime, 0, 0);
-        nextUpdate = currentTime + MILLIS_BETWEEN_UPDATES;
-    } 
+    RecibirComandos();
 
-    // Recibir comandos desde tierra
-RecibirComandos();
-
-    // Enviar latido cada segundo
-    if (millis() - ultimoLatido >= 3000) {
-
-        ultimoLatido = millis();
-
-        EnviarMensaje("5:");
+    if (ackPendiente.length() > 0 && CanalLibre()) {
+        EnviarMensaje("ACK:" + ackPendiente);
+        ackPendiente = "";
     }
-    // ---------------- TEMPERATURA Y HUMEDAD ----------------
 
-    if (enviandoDatos &&
+    if (mediaPendiente.length() > 0 && CanalLibre()) {
+        EnviarMensaje(mediaPendiente);
+        mediaPendiente = "";
+    }
+
+    if (enviandoDatos && CanalLibre() &&
         (long)(millis() - proximaLectura) >= 0) {
 
         proximaLectura = millis() + periodoTH * 1000UL;
 
+        PausarServo();               // el DHT11 atura les interrupcions mentre llegeix
         float h = dht.readHumidity();
         float t = dht.readTemperature();
+        ReanudarServo();
 
-
-        // Comprobar errores del sensor
         if (isnan(h) || isnan(t) || t > 31) {
+            proximaLectura = millis() + 2000UL;
 
             if (!falloDetectado) {
-
                 falloDetectado = true;
                 alarmaEnviada = false;
-
                 momentoAlarma = millis() + 5000;
-
                 EnviarMensaje("3:");
-
-                Serial.println("Error en el sensor");
+                Serial.println("[ALARMA] Error en el sensor");
             }
-        }
-
-        else {
-
+        } else {
             falloDetectado = false;
             alarmaEnviada = false;
 
+            EnviarMensaje(String("1:") + String(t) + ":" + String(h));
+                        
+            if (calcularMediaSat) {
+                if (numeroTemperaturas < 10) {
+                    ultimasTemperaturasSat[indiceTemperatura] = t;
+                    sumaTemperaturas += t;
+                    numeroTemperaturas++;
+                } else {
+                    sumaTemperaturas -= ultimasTemperaturasSat[indiceTemperatura];
+                    ultimasTemperaturasSat[indiceTemperatura] = t;
+                    sumaTemperaturas += t;
+                }
 
-            // Enviar temperatura y humedad
-            String mensajeTH = String("1:") + String(t) + ":" + String(h);
-            EnviarMensaje(mensajeTH);
+                indiceTemperatura = (indiceTemperatura + 1) % 10;
 
-            // Calcular y enviar la media
-            // Calcular y enviar la media de las ultimas 10 temperaturas
-
-        if (calcularMediaSat) {
-
-        // Si todavia no tenemos 10 temperaturas
-            if (numeroTemperaturas < 10) {
-
-                ultimasTemperaturasSat[indiceTemperatura] = t;
-                sumaTemperaturas += t;
-                numeroTemperaturas++;
+                if (numeroTemperaturas == 10) {
+                    float media = sumaTemperaturas / 10;
+                    mediaPendiente = String("4:") + String(media);
+                    Serial.print("[DATOS] Temperatura media: ");
+                    Serial.print(media);
+                    Serial.println("ÂºC");
+                }
             }
-
-        // Si ya tenemos 10, sustituimos la temperatura mas antigua
-            else {
-
-                sumaTemperaturas -= ultimasTemperaturasSat[indiceTemperatura];
-                ultimasTemperaturasSat[indiceTemperatura] = t;
-                sumaTemperaturas += t;
-            }
-
-        // Avanzar a la siguiente posicion de la cola circular
-            indiceTemperatura = (indiceTemperatura + 1) % 10;
-
-        // Calcular y enviar la media cuando tengamos 10 temperaturas
-            if (numeroTemperaturas == 10) {
-
-                float media = sumaTemperaturas / 10;
-
-                String mensajeMedia = String("4:") + String(media);
-                EnviarMensaje(mensajeMedia);
-
-                Serial.print("4:");
-                Serial.println(media);
-            }
-
         }
     }
-    }
 
-
-    // ---------------- COMPROBAR ALARMA ----------------
-
-    if (falloDetectado && !alarmaEnviada &&
+    if (falloDetectado && !alarmaEnviada && CanalLibre() &&
         (long)(millis() - momentoAlarma) >= 0) {
-
         EnviarMensaje("ALARMA");
-
         alarmaEnviada = true;
-
-        Serial.println("ALARMA activada");
+        Serial.println("[ALARMA] Fallo persistente del sensor");
     }
 
-
-    // ---------------- ACTUALIZAR RADAR ----------------
-
+    if (enviandoDatos) {
     ActualizarRadar();
 
+        unsigned long currentTime = millis();
+        if (currentTime > nextUpdate && CanalLibre()) {
+            simulate_orbit(currentTime,PI/6, 0);
+            nextUpdate = currentTime + MILLIS_BETWEEN_UPDATES;
+        }
+    }
+
+    if (millis() - ultimoEnvio >= periodoLatido) {
+        EnviarMensaje("5:");
+    }
 }
 
-
-// ============================================================
-//                   RECIBIR COMANDOS
-// ============================================================
-
 void RecibirComandos() {
+    static byte paquete[5];
+    static int contador = 0;
 
     while (tierra.available() > 0) {
+        byte dato = tierra.read();
 
-        char caracter = tierra.read();
+        if (contador == 0 && dato != 0xAA) continue;
 
-        if (caracter == '\n') {
+        paquete[contador++] = dato;
 
-            comando.trim();
+        if (contador == 5) {
+            byte checksum = (paquete[1] + paquete[2] + paquete[3]) & 0xFF;
 
-            if (comando.length() > 0) {
-                Serial.println(comando);
-                ProcesarComando(comando);
+            if (paquete[1] == 0x10 && checksum == paquete[4]) {
+                byte codigo = paquete[2];
+                byte valor = paquete[3];
+                String mensaje = "";
+
+                if (codigo == 0xF0) mensaje = "INICIAR";
+                else if (codigo == 0xF1) mensaje = "PARAR";
+                else if (codigo == 0xF2) mensaje = "REANUDAR";
+                else if (codigo == 1 || codigo == 2 || codigo == 5 ||
+                         codigo == 7 || codigo == 8 || codigo == 9) {
+                    mensaje = String(codigo) + ":" + String(valor);
+                }
+
+                if (mensaje.length() > 0) {
+                    // Serial.println("[COMANDO] Recibido: " + mensaje);
+                    ProcesarComando(mensaje);
+                    ackPendiente = mensaje;
+                }
+            } else {
+                Serial.println("[ERROR] Comando binario incorrecto");
             }
 
-            comando = "";
-        }
-
-        else {
-
-            comando += caracter;
+            contador = 0;
         }
     }
 }
 
-//                  PROCESAR COMANDOS
-// ============================================================
 void ProcesarComando(String mensaje) {
-
     mensaje.trim();
-    // ---------------- INICIAR ----------------
-    if (mensaje == "INICIAR") {
 
+    if (mensaje == "INICIAR" || mensaje == "REANUDAR") {
         enviandoDatos = true;
         radarActivo = true;
         Simulacion = true;
-        
         proximaLectura = millis();
         proximaMedicionRadar = millis();
+
         if (modoRastreo) {
-
-            if (!servo.attached()) {
-                servo.attach(PIN_SERVO);
-            }
-
+            if (!servo.attached()) servo.attach(PIN_SERVO);
             servo.write(anguloRadar);
-
-            proximoMovimientoServo =
-                millis() + intervaloMovimientoServo;
-        }
-        else {
-
+            proximoMovimientoServo = millis() + intervaloMovimientoServo;
+        } else {
             MoverServoFijo(orientacion);
         }
 
-        Serial.println("Envio y radar iniciados");
+        Serial.println(mensaje == "INICIAR" ?
+               "[SISTEMA] Envio y radar iniciados" :
+               "[SISTEMA] Envio y radar reanudados");        
+        return;
     }
 
-    // ---------------- PARAR ----------------
-    else if (mensaje == "PARAR") {
+    if (mensaje == "PARAR") {
         enviandoDatos = false;
         radarActivo = false;
         Simulacion = false;
-       
-       Serial.println("Envio y radar parados");
+        Serial.println("[SISTEMA] Envio y radar detenidos");
+        return;
     }
 
-    // ---------------- REANUDAR ----------------
-    else if (mensaje == "REANUDAR") {
+    int separador = mensaje.indexOf(':');
+    if (separador == -1) return;
 
-        enviandoDatos = true;
-        radarActivo = true;
-        Simulacion = true;
+    int codigo = mensaje.substring(0, separador).toInt();
+    String dato = mensaje.substring(separador + 1);
+    dato.trim();
+    int valor = dato.toInt();
 
+    if (codigo == 1 && valor > 0) {
+        periodoTH = valor;
         proximaLectura = millis();
-        proximaMedicionRadar = millis();
+        Serial.println("[CONFIGURACION] Periodo de temperatura actualizado");
+    }
+
+    else if (codigo == 2 && valor >= 0 && valor <= 180) {
+        orientacion = valor;
+        if (!modoRastreo) MoverServoFijo(orientacion);
+        Serial.println("[CONFIGURACION] Orientacion actualizada");
+    }
+
+    else if (codigo == 5 && (valor == 0 || valor == 1)) {
+        calcularMediaSat = (valor == 1);
+        sumaTemperaturas = 0;
+        numeroTemperaturas = 0;
+        indiceTemperatura = 0;
+        Serial.println(valor == 1 ?
+               "[CONFIGURACION] Calculo de media activado" :
+               "[CONFIGURACION] Calculo de media desactivado");
+    }
+
+    else if (codigo == 7 && (valor == 0 || valor == 1)) {
+        modoRastreo = (valor == 1);
 
         if (modoRastreo) {
-
-            if (!servo.attached()) {
-                servo.attach(PIN_SERVO);
-            }
-
+            anguloRadar = 0;
+            direccionRadar = 1;
+            if (!servo.attached()) servo.attach(PIN_SERVO);
             servo.write(anguloRadar);
-
-            proximoMovimientoServo =
-                millis() + intervaloMovimientoServo;
-        }
-        else {
-
+            ultimoAnguloOrdenado = anguloRadar;
+            proximoMovimientoServo = millis() + intervaloMovimientoServo;
+            Serial.println("[CONFIGURACION] Radar en modo rastreo");
+        } else {
             MoverServoFijo(orientacion);
+            Serial.println("[CONFIGURACION] Radar en modo fijo");
         }
-        Serial.println("Envio y radar reanudados");
+
+        proximaMedicionRadar = millis();
     }
 
-    // ---------------- COMANDOS NUMERICOS ----------------
-    else {
+    else if (codigo == 8 && valor > 0) {
+        periodoDistancia = valor;
+        proximaMedicionRadar = millis();
+        Serial.println("[CONFIGURACION] Periodo del radar actualizado");
+    }
 
-        int separador = mensaje.indexOf(':');
-
-        if (separador == -1) {
-            return;
-        }
-
-        int codigo = mensaje.substring(0, separador).toInt();
-        String dato = mensaje.substring(separador + 1);
-
-        dato.trim();
-
-
-        // 1: Periodo de temperatura y humedad
-        if (codigo == 1) {
-
-            int nuevoPeriodo = dato.toInt();
-
-            if (nuevoPeriodo > 0) {
-
-                periodoTH = nuevoPeriodo;
-
-                proximaLectura = millis();
-
-                Serial.print("Nuevo periodo TH: ");
-                Serial.println(periodoTH);
-            }
-        }
-
-
-        // 2: Orientacion fija del servo
-        else if (codigo == 2) {
-
-            int nuevoAngulo = dato.toInt();
-
-            if (nuevoAngulo >= 0 && nuevoAngulo <= 180) {
-
-                orientacion = nuevoAngulo;
-
-                if (!modoRastreo) {
-
-                    MoverServoFijo(orientacion);
-                }
-
-                Serial.print("Nueva orientacion: ");
-                Serial.println(orientacion);
-            }
-        }
-
-        // 5: Modo de calculo de la media
-        else if (codigo == 5) {
-
-            int nuevoModo = dato.toInt();
-
-            if (nuevoModo == 0 || nuevoModo == 1) {
-
-                calcularMediaSat = (nuevoModo == 1);
-
-                sumaTemperaturas = 0;
-                numeroTemperaturas = 0;
-                indiceTemperatura = 0;
-
-                Serial.print("Modo de calculo de media: ");
-                Serial.println(nuevoModo);
-            }
-        }
-
-        // 7: Modo del radar
-        else if (codigo == 7) {
-
-            int nuevoModo = dato.toInt();
-
-            if (nuevoModo == 0) {
-
-                modoRastreo = false;
-
-                MoverServoFijo(orientacion);
-
-                Serial.println("RADAR EN MODO FIJO");
-            }
-
-            else if (nuevoModo == 1) {
-
-                modoRastreo = true;
-
-                anguloRadar = 0;
-                direccionRadar = 1;
-
-                if (!servo.attached()) {
-                    servo.attach(PIN_SERVO);
-                }
-
-                servo.write(anguloRadar);
-                ultimoAnguloOrdenado = anguloRadar;
-
-                proximoMovimientoServo =
-                    millis() + intervaloMovimientoServo;
-
-                Serial.println("RADAR EN MODO RASTREO");
-            }
-
-            proximaMedicionRadar = millis();
-        }
-
-        // 9: Activar prueba de corrupcion del siguiente mensaje
-        else if (codigo == 9) {
-            if (dato.toInt() == 1) {
-                corromperSiguienteMensaje = true;
-                Serial.println("Prueba de checksum: se corrompera el siguiente mensaje");
-            }
-        }
-
-        // 8: Periodo de medicion del radar
-        else if (codigo == 8) {
-
-            int nuevoPeriodo = dato.toInt();
-
-            if (nuevoPeriodo > 0) {
-
-                periodoDistancia = nuevoPeriodo;
-
-                proximaMedicionRadar = millis();
-
-                Serial.print("Nuevo periodo del radar: ");
-                Serial.println(periodoDistancia);
-            }
-        }
+    else if (codigo == 9 && valor == 1) {
+        corromperSiguienteMensaje = true;
+        Serial.println("Prueba de checksum: se corrompera el siguiente mensaje");
     }
 }
 
-//                MOVER SERVO EN MODO FIJO
-// ============================================================
-
 void MoverServoFijo(int angulo) {
-
     angulo = constrain(angulo, 0, 180);
+    if (!servo.attached()) servo.attach(PIN_SERVO);
 
-    // Conectar el servo si fuera necesario
-    if (!servo.attached()) {
-        servo.attach(PIN_SERVO);
-    }
-
-    // Guardar la orientacion solicitada
     orientacion = angulo;
     anguloRadar = angulo;
 
-    // No repetir la misma orden: evita correcciones innecesarias
     if (angulo != ultimoAnguloOrdenado) {
         servo.write(angulo);
         ultimoAnguloOrdenado = angulo;
     }
 }
 
-
-// ============================================================
-//                    ACTUALIZAR RADAR
-// ============================================================
 void ActualizarRadar() {
-
-    // Si el radar esta parado, no mover el servo ni medir distancia
-    if (!radarActivo) {
-        return;
-    }
-
-    // ---------------- MOVIMIENTO DEL SERVO ----------------
+    if (!radarActivo) return;
 
     if (modoRastreo) {
-
-        if (!servo.attached()) {
-            servo.attach(PIN_SERVO);
-        }
+        if (!servo.attached()) servo.attach(PIN_SERVO);
 
         if ((long)(millis() - proximoMovimientoServo) >= 0) {
-
-            anguloRadar += direccionRadar * 2;
+            anguloRadar += direccionRadar;
 
             if (anguloRadar >= 180) {
                 anguloRadar = 180;
                 direccionRadar = -1;
-            }
-            else if (anguloRadar <= 0) {
+            } else if (anguloRadar <= 0) {
                 anguloRadar = 0;
                 direccionRadar = 1;
             }
 
             servo.write(anguloRadar);
             ultimoAnguloOrdenado = anguloRadar;
-
-            proximoMovimientoServo =
-                millis() + intervaloMovimientoServo;
+            proximoMovimientoServo = millis() + intervaloMovimientoServo;
         }
     }
 
-    // ---------------- MEDICION DE DISTANCIA ----------------
+    if ((long)(millis() - proximaMedicionRadar) < 0 || !CanalLibre()) return;
 
-    if ((long)(millis() - proximaMedicionRadar) < 0) {
-        return;
-    }
-
-    // Medir distancia
     float distancia = MedirDistancia();
 
-// Actualizar el siguiente momento de medicion
     if (modoRastreo) {
         proximaMedicionRadar = millis() + intervaloMedicionRastreo;
-    }
-    else {
+    } else {
         proximaMedicionRadar = millis() + periodoDistancia * 1000UL;
         anguloRadar = orientacion;
     }
 
-// Enviar los datos
-    if (distancia > 0) {
-        String mensajeDistancia = String("2:") + String(anguloRadar) + ":" + String(distancia);
-        EnviarMensaje(mensajeDistancia);
-    }
-}
+    // Serial.println("[DEBUG] Enviando radar");
 
-//                    MEDIR DISTANCIA
-// ============================================================
+    EnviarMensaje(String("2:") + String(anguloRadar) + ":" + String(distancia));
+}
 
 float MedirDistancia() {
-
     digitalWrite(TRIG, LOW);
     delayMicroseconds(2);
-
     digitalWrite(TRIG, HIGH);
     delayMicroseconds(10);
-
     digitalWrite(TRIG, LOW);
 
-    unsigned long duracion = pulseIn(ECHO, HIGH, 25000);
-
-    // Si no se recibe respuesta
-    if (duracion == 0) {
-
-        return -1;
+    // El sensor posa ECHO a HIGH poc despres del TRIG (< 1 ms) encara que no
+    // trobi cap obstacle. Si no ho fa, el sensor no respon (desconnectat): -2
+    unsigned long espera = micros();
+    while (digitalRead(ECHO) == LOW) {
+        if (micros() - espera > 5000) return -2;
     }
 
-    // Calcular distancia en centimetros
-    float distancia = duracion * 0.0343 / 2;
+    // Durada del pols. Si dura massa, no hi ha cap obstacle a l'abast: -1
+    unsigned long inicio = micros();
+    while (digitalRead(ECHO) == HIGH) {
+        if (micros() - inicio > 25000) return -1;
+    }
+    unsigned long duracion = micros() - inicio;
 
-    return distancia;
+    return duracion * 0.0343 / 2;
 }
 
-void simulate_orbit(unsigned long millis, double inclination, int ecef) {
-    if (Simulacion == true){
-        double time = (millis / 1000) * TIME_COMPRESSION;  // Real orbital time
-        double angle = 2 * PI * (time / real_orbital_period);  // Angle in radians
-        double x = r * cos(angle);  // X-coordinate (meters)
-        double y = r * sin(angle) * cos(inclination);  // Y-coordinate (meters)
-        double z = r * sin(angle) * sin(inclination);  // Z-coordinate (meters)
+void simulate_orbit(unsigned long millisActual, double inclination, int ecef) {
+    if (!Simulacion) return;
 
-        if (ecef) {
-            double theta = EARTH_ROTATION_RATE * time;
-            double x_ecef = x * cos(theta) - y * sin(theta);
-            double y_ecef = x * sin(theta) + y * cos(theta);
-            x = x_ecef;
-            y = y_ecef;
-            }
-    // Send the data to the 
-        String mensajeOrbita = String("Time: ") + String(time) +
-                              " s | Position: (X: " + String(x) +
-                              " m, Y: " + String(y) +
-                              " m, Z: " + String(z) + " m)";
-        EnviarMensaje(mensajeOrbita);
-}
-}
+    double tiempo = (millisActual / 1000.0) * TIME_COMPRESSION;
+    double angle = 2 * PI * (tiempo / real_orbital_period);
+    double x = r * cos(angle);
+    double y = r * sin(angle) * cos(inclination);
+    double z = r * sin(angle) * sin(inclination);
 
-// Suma todos los bytes del mensaje y conserva solo 8 bits.
-byte CalcularChecksum(String mensaje) {
-    unsigned int suma = 0;
-
-    for (unsigned int i = 0; i < mensaje.length(); i++) {
-        suma = (suma + (byte)mensaje[i]) & 0xFF;
+    if (ecef) {
+        double theta = EARTH_ROTATION_RATE * tiempo;
+        double x_ecef = x * cos(theta) - y * sin(theta);
+        double y_ecef = x * sin(theta) + y * cos(theta);
+        x = x_ecef;
+        y = y_ecef;
     }
 
-    return (byte)suma;
+    String mensaje = String("6:") + String((long)tiempo) + ":" +
+                     String((long)x) + ":" + String((long)y) + ":" +
+                     String((long)z);
+    // Serial.println("[DEBUG] Enviando orbita");
+    EnviarMensaje(mensaje);
 }
 
-// Envia el mensaje original seguido de * y su checksum decimal.
-void EnviarMensaje(String mensaje) {
+void EnviarPaquete(byte tipo, byte datos[], byte longitud) {
+    PausarServo();               // SoftwareSerial atura les interrupcions mentre envia
+    tierra.write((byte)0xAA);
+    tierra.write(tipo);
 
-    // Calcular el checksum antes de cualquier posible alteracion.
-    byte checksum = CalcularChecksum(mensaje);
+    byte checksum = tipo;
+    for (byte i = 0; i < longitud; i++) {
+        tierra.write(datos[i]);
+        checksum = (checksum + datos[i]) & 0xFF;
+    }
 
-    // Prueba de corrupcion: modificar un caracter despues del checksum.
-    if (corromperSiguienteMensaje && mensaje.length() > 0) {
-        if (mensaje[0] == '9') {
-            mensaje[0] = '8';
-        }
-        else {
-            mensaje[0] = '9';
-        }
-
+    if (corromperSiguienteMensaje) {
+        checksum = (checksum + 1) & 0xFF;
         corromperSiguienteMensaje = false;
     }
 
-    tierra.print(mensaje);
-    tierra.print("*");
-    tierra.println(checksum);
+    tierra.write(checksum);
+    ReanudarServo();
+    ultimoEnvio = millis();
+}
+
+void Guardar16(byte datos[], int posicion, int16_t valor) {
+    datos[posicion] = valor & 0xFF;
+    datos[posicion + 1] = (valor >> 8) & 0xFF;
+}
+
+void Guardar32(byte datos[], int posicion, int32_t valor) {
+    datos[posicion] = valor & 0xFF;
+    datos[posicion + 1] = (valor >> 8) & 0xFF;
+    datos[posicion + 2] = (valor >> 16) & 0xFF;
+    datos[posicion + 3] = (valor >> 24) & 0xFF;
+}
+
+void EnviarMensaje(String mensaje) {
+    byte datos[16];
+    int s1, s2, s3, s4;
+
+    if (mensaje.startsWith("ACK:")) {
+        String ack = mensaje.substring(4);
+        byte codigo;
+        byte valor = 0;
+
+        if (ack == "INICIAR") codigo = 0xF0;
+        else if (ack == "PARAR") codigo = 0xF1;
+        else if (ack == "REANUDAR") codigo = 0xF2;
+        else {
+            s1 = ack.indexOf(':');
+            codigo = ack.substring(0, s1).toInt();
+            valor = ack.substring(s1 + 1).toInt();
+        }
+
+        datos[0] = codigo;
+        datos[1] = valor;
+        EnviarPaquete(0x81, datos, 2);
+    }
+
+    else if (mensaje.startsWith("1:")) {
+        s1 = mensaje.indexOf(':');
+        s2 = mensaje.indexOf(':', s1 + 1);
+
+        float temperatura = mensaje.substring(s1 + 1, s2).toFloat();
+        float humedad = mensaje.substring(s2 + 1).toFloat();
+
+        Guardar16(datos, 0, (int16_t)(temperatura * 100));
+        Guardar16(datos, 2, (int16_t)(humedad * 100));
+        EnviarPaquete(1, datos, 4);
+    }
+
+    else if (mensaje.startsWith("2:")) {
+        s1 = mensaje.indexOf(':');
+        s2 = mensaje.indexOf(':', s1 + 1);
+
+        datos[0] = mensaje.substring(s1 + 1, s2).toInt();
+        int32_t distancia = (int32_t)(mensaje.substring(s2 + 1).toFloat() * 100);
+
+        Guardar32(datos, 1, distancia);
+        EnviarPaquete(2, datos, 5);
+    }
+
+    else if (mensaje.startsWith("3:")) EnviarPaquete(3, datos, 0);
+
+    else if (mensaje.startsWith("4:")) {
+        float media = mensaje.substring(2).toFloat();
+        Guardar16(datos, 0, (int16_t)(media * 100));
+        EnviarPaquete(4, datos, 2);
+    }
+
+    else if (mensaje.startsWith("5:")) EnviarPaquete(5, datos, 0);
+
+    else if (mensaje.startsWith("6:")) {
+        s1 = mensaje.indexOf(':');
+        s2 = mensaje.indexOf(':', s1 + 1);
+        s3 = mensaje.indexOf(':', s2 + 1);
+        s4 = mensaje.indexOf(':', s3 + 1);
+
+        uint32_t tiempo = mensaje.substring(s1 + 1, s2).toInt();
+        int32_t x = mensaje.substring(s2 + 1, s3).toInt();
+        int32_t y = mensaje.substring(s3 + 1, s4).toInt();
+        int32_t z = mensaje.substring(s4 + 1).toInt();
+
+        datos[0] = tiempo & 0xFF;
+        datos[1] = (tiempo >> 8) & 0xFF;
+        datos[2] = (tiempo >> 16) & 0xFF;
+        datos[3] = (tiempo >> 24) & 0xFF;
+
+        Guardar32(datos, 4, x);
+        Guardar32(datos, 8, y);
+        Guardar32(datos, 12, z);
+        EnviarPaquete(6, datos, 16);
+    }
+
+    else if (mensaje == "ALARMA") EnviarPaquete(7, datos, 0);
 }

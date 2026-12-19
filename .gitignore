@@ -1,0 +1,4 @@
+# Dades que genera el programa
+Datos/
+__pycache__/
+*.pyc

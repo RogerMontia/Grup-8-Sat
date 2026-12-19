@@ -2,7 +2,9 @@
 
 Projecte de comunicació entre un satèl·lit i una estació de terra fet amb dos Arduinos.
 
-El satèl·lit mesura la temperatura i la humitat (DHT11) i la distància als objectes propers (HC-SR04 sobre un servo). També simula la seva posició en òrbita. Envia les dades a l'Arduino de terra, que les passa a l'ordinador. Allà, un programa en Python mostra les gràfiques, el radar, l'òrbita i el registre d'esdeveniments.
+El satèl·lit mesura la temperatura i la humitat (DHT11) i la distància als objectes propers (HC-SR04 sobre un servo). També simula la seva posició en òrbita. Envia les dades per ràdio LoRa a l'Arduino de terra, que les passa a l'ordinador i avisa de les alarmes amb LEDs i un brunzidor. A l'ordinador, un programa en Python mostra les gràfiques, el radar, l'òrbita i el registre d'esdeveniments. També rep paquets de satèl·lits reals a través de la xarxa TinyGS.
+
+**Ciències de la Computació · Grup 8**: Roger Montia, Marc Giménez i Nora Fernández.
 
 ## Vídeos
 
@@ -20,15 +22,25 @@ El satèl·lit mesura la temperatura i la humitat (DHT11) i la distància als ob
   - **Comunicació sense fils**: el cable entre les dues plaques se substitueix per mòduls LoRa.
   - **Registre d'esdeveniments**: comandes, alarmes i observacions de l'usuari, guardades en un fitxer i consultables amb filtres.
 
+- **Versió 4 (final)**:
+  - **Protocol binari**: els missatges viatgen en pocs bytes en lloc de text.
+  - **Ordres confirmades**: cada ordre s'envia fins a 4 vegades si el satèl·lit no la confirma.
+  - **Alarmes a terra**: 4 LEDs i un brunzidor, amb un so diferent per a cada alarma.
+  - **Radar millorat**: el servo es mou sense estrebades i es distingeix "cap obstacle" de "el sensor no respon".
+  - **Òrbita en 3D i en 2D**, inclinada 30 graus.
+  - **Satèl·lit real**: recepció de paquets de la xarxa TinyGS amb una ESP32 LoRa.
+
 ## Fitxers
 
 | Fitxer | Contingut |
 |---|---|
-| `Arduino_satelite.ino` | Arduino del satèl·lit: llegeix els sensors, mou el servo, simula l'òrbita i envia les dades. |
-| `Arduino_tierra/Arduino_tierra.ino` | Arduino de terra: rep les dades, les passa a l'ordinador, envia les ordres al satèl·lit i controla el LED. |
-| `python_tierra.py` | Interfície gràfica: gràfiques, radar, òrbita, controls i registre d'esdeveniments. |
-| `registre_events.txt` | Fitxer on es guarden els esdeveniments. Es crea automàticament.
-| `tests/` | Tests unitaris. |
+| `Satèl·lit/Arduino_satelite.ino` | Arduino del satèl·lit: llegeix els sensors, mou el servo, simula l'òrbita i envia les dades. |
+| `Recepció/Arduino_tierra.ino` | Arduino de terra: fa de pont entre la ràdio i l'ordinador i controla els LEDs i el brunzidor. |
+| `Recepció/python_tierra.py` | Interfície gràfica: gràfiques, radar, òrbita, controls, registre d'esdeveniments i TinyGS. |
+| `requirements.txt` | Llibreries de Python necessàries. |
+| `Tests/` | Programes de prova. |
+
+El programa crea la carpeta `Datos/` i hi guarda les mesures, les alarmes i els esdeveniments (`eventos.txt`).
 
 ## Connexions
 
@@ -41,14 +53,20 @@ El satèl·lit mesura la temperatura i la humitat (DHT11) i la distància als ob
 
 ### Terra
 
-- LED d'alarma: pin 12
+- LED de comunicació (vermell): pin 12
+- LED del sensor (groc): pin 7
+- LED de temperatura (groc): pin 6
+- LED d'ordre no confirmada (blau): pin 5
+- Brunzidor: pin 8
 - Comunicació amb el satèl·lit: pin 10 (RX) i pin 11 (TX)
+
+Cada LED porta una resistència de 220 Ω.
 
 ### Amb cable (versions 1 i 2)
 
 Els pins RX i TX de les dues plaques es creuen i els GND es connecten.
 
-### Amb LoRa (versió 3)
+### Amb LoRa (versions 3 i 4)
 
 Cada Arduino porta el seu mòdul LoRa (xip SX1276), connectat igual a les dues plaques:
 
@@ -56,7 +74,7 @@ Cada Arduino porta el seu mòdul LoRa (xip SX1276), connectat igual a les dues p
 |---|---|
 | Pin 5 (TXD) | Pin 10 (RX) |
 | Pin 4 (RXD) | Pin 11 (TX), **a través d'un divisor de tensió** |
-| VCC | < 3,3 V o 5 V segons el kit --> |
+| VCC | < 3,3 V o 5 V segons el kit |
 | GND | GND |
 
 El mòdul LoRa treballa a 3,3 V i l'Arduino a 5 V. Rebre 3,3 V pel pin RX no és un problema per a l'Arduino, però enviar 5 V al RXD del mòdul el pot fer funcionar malament. Per això el senyal del pin 11 passa per un divisor de tensió que el redueix a uns 3,3 V.
@@ -79,17 +97,23 @@ Si hi ha diversos grups provant LoRa alhora, una estació de terra pot rebre els
 2. Puja `Arduino_satelite.ino` a l'Arduino del satèl·lit.
 3. Puja `Arduino_tierra.ino` a l'Arduino de terra.
 4. Connecta l'Arduino de terra a l'ordinador i mira quin port COM fa servir.
-5. Posa aquest port a la variable `device` de `python_tierra.py` (ara és `COM3`).
+5. Posa aquest port a la variable `device` de `python_tierra.py` (ara és `COM6`).
 6. Instal·la les llibreries de Python:
    ```
-   pip install pyserial matplotlib
+   pip install -r requirements.txt
    ```
 7. Executa el programa i prem **Iniciar**:
    ```
-   python python_tierra.py
+   python Recepció/python_tierra.py
    ```
 
 > **Important:** tanca el monitor sèrie de l'Arduino IDE abans d'executar el programa. Windows només deixa que un programa alhora faci servir el port sèrie.
+
+### TinyGS (opcional)
+
+Per rebre paquets de satèl·lits reals cal una estació TinyGS pròpia. Posa el teu usuari i la teva contrasenya MQTT a `MQTT_USUARIO` i `MQTT_CONTRASENA`, i el nom de l'estació a `NOMBRE_ESTACION`, al principi de `python_tierra.py`. Sense aquestes dades, la resta del programa funciona igual.
+
+> **No pugis mai aquestes claus al repositori.**
 
 ## Ús de la interfície
 
@@ -98,7 +122,6 @@ Si hi ha diversos grups provant LoRa alhora, una estació de terra pot rebre els
 - **Iniciar / Parar / Reanudar**: comença, atura o continua l'enviament de dades.
 - **Període de temperatura i humitat**: cada quants segons s'envien les dades del DHT11.
 - **Període del radar**: cada quants segons es mesura la distància (en mode fix).
-- **Període de la posició**: cada quants segons s'envia la posició. 
 - **Orientació**: angle fix del sensor de distància, de 0 a 180 graus.
 - **Mode radar**: fix (mira a l'angle triat) o rastreig (escombrat continu de 0 a 180 graus).
 - **Càlcul de la mitjana**: al satèl·lit o a l'ordinador.
@@ -108,9 +131,10 @@ Si hi ha diversos grups provant LoRa alhora, una estació de terra pot rebre els
 
 Totes les gràfiques estan integrades a la finestra i s'actualitzen en temps real:
 
-- **Temperatura i humitat**, amb la mitjana de les 10 últimes temperatures.
+- **Temperatura**, amb la mitjana de les 10 últimes temperatures.
 - **Radar**: angle del servo i distància mesurada.
-- **Òrbita**: vista des del pol nord. La Terra és el cercle taronja, l'òrbita la línia blava i la posició actual el punt vermell.
+- **Òrbita**: vista en 3D i projecció en 2D sobre el pla X-Y.
+- **Satèl·lit real**: paquets rebuts de TinyGS i potència del senyal de cadascun.
 
 ### Registre d'esdeveniments
 
@@ -119,56 +143,67 @@ Totes les gràfiques estan integrades a la finestra i s'actualitzen en temps rea
 
 ## Protocol d'aplicació
 
-Tots els missatges són text acabat en salt de línia. Tenen la forma `codi:dada`, amb les dades separades per `:`. A la versió 3, cada missatge porta també un checksum al final (vegeu l'apartat següent).
+Tots els missatges són paquets binaris amb aquesta forma:
+
+| `0xAA` | tipus | dades | checksum |
+|---|---|---|---|
+| 1 byte | 1 byte | de 0 a 16 bytes | 1 byte |
+
+Els nombres de més d'un byte s'envien amb el byte baix primer.
 
 ### Del satèl·lit a terra
 
-| Missatge | Significat |
-|---|---|
-| `1:temperatura:humitat` | Dades del DHT11 |
-| `2:angle:distància` | Distància en cm i angle del servo |
-| `3:` | Fallada del sensor de temperatura i humitat |
-| `4:mitjana` | Mitjana de temperatura calculada al satèl·lit |
-| `5:` | Batec: s'envia cada segon per indicar que el satèl·lit funciona |
-| `6:temps:x:y:z` | Posició del satèl·lit en metres |
-| `ALARMA` | El sensor porta 5 segons fallant o la temperatura passa de 31 ºC |
+| Tipus | Dades | Significat |
+|---|---|---|
+| `0x01` | temperatura ×100 i humitat ×100 (2 + 2 bytes) | Dades del DHT11 |
+| `0x02` | angle (1 byte) i distància en cm ×100 (4 bytes) | Radar. Distància -1: cap obstacle. Distància -2: el sensor no respon |
+| `0x03` | cap | Error en llegir el DHT11 |
+| `0x04` | mitjana ×100 (2 bytes) | Mitjana calculada al satèl·lit |
+| `0x05` | cap | Batec: s'envia si fa 20 segons que no s'ha enviat res |
+| `0x06` | temps, x, y, z (4 bytes cadascun) | Posició del satèl·lit, en metres |
+| `0x07` | cap | Alarma: la fallada del DHT11 dura 5 segons |
+| `0x81` | codi i valor (1 + 1 bytes) | Confirmació (ACK) d'una ordre |
 
 ### De terra al satèl·lit
 
-| Missatge | Significat |
-|---|---|
-| `INICIAR` | Comença l'enviament de dades, el radar i la simulació de l'òrbita |
-| `PARAR` | Atura-ho tot |
-| `REANUDAR` | Continua l'enviament |
-| `1:segons` | Període de temperatura i humitat |
-| `2:angle` | Orientació fixa del sensor de distància (0-180) |
-| `5:0` / `5:1` | Mitjana calculada a terra (0) o al satèl·lit (1) |
-| `7:0` / `7:1` | Radar en mode fix (0) o rastreig (1) |
-| `8:segons` | Període del radar |
-| Parar / reprendre l'enviament de la posició |
-| Període de la posició |
+Les ordres són paquets de 5 bytes: `0xAA`, `0x10`, codi, valor i checksum.
+
+| Codi | Valor | Significat |
+|---|---|---|
+| `0xF0` | 0 | Iniciar |
+| `0xF1` | 0 | Parar |
+| `0xF2` | 0 | Reprendre |
+| `1` | segons | Període de temperatura i humitat |
+| `2` | 0-180 | Orientació fixa del sensor de distància |
+| `5` | 0 / 1 | Mitjana calculada a terra (0) o al satèl·lit (1) |
+| `7` | 0 / 1 | Radar en mode fix (0) o rastreig (1) |
+| `8` | segons | Període del radar |
+| `9` | 1 | Prova: el satèl·lit envia el missatge següent amb el checksum incorrecte |
+
+Si el satèl·lit no confirma una ordre en 4-6 segons, es torna a enviar. Després de 4 intents salta una alarma.
+
+### De l'ordinador a l'Arduino de terra
+
+Els paquets de tipus `0x20` es queden a l'Arduino de terra i no s'envien per ràdio. Encenen (1) o apaguen (0) l'alarma de temperatura (1) o la d'ordre no confirmada (2).
 
 ## Detecció d'errors (checksum)
 
-Un missatge pot arribar alterat: un bit es perd o canvia de valor pel camí. Això no és una pèrdua de comunicació (per a això ja hi ha l'alarma), sinó un missatge amb el contingut incorrecte.
+Un missatge pot arribar alterat: un bit es perd o canvia de valor pel camí. Per detectar-ho, cada paquet porta un **checksum**:
 
-Per detectar-ho, cada missatge porta un **checksum**:
+1. L'emissor suma tots els bytes, des del tipus fins a l'última dada, i es queda amb el resultat mòdul 256 (perquè càpiga en un byte).
+2. L'afegeix al final del paquet.
+3. El receptor el torna a calcular i el compara amb el que ha rebut.
+4. Si no coincideixen, el paquet es descarta.
 
-1. L'emissor suma tots els bytes del missatge i es queda amb el resultat mòdul 256 (perquè càpiga en un byte).
-2. L'afegeix al final, separat per `*`. <-- : separador i format reals -->
-3. El receptor separa el checksum, el torna a calcular i el compara amb el que ha rebut.
-4. Si no coincideixen, el missatge es descarta i es registra una alarma de **missatge corrupte**.
-
-Exemple: el missatge `5:` té els bytes `'5'` = 53 i `':'` = 58. La suma és 111, de manera que s'envia `5:*111`.
-
+Exemple: 24,60 °C i 45,00 % d'humitat s'envien com a `AA 01 9C 09 94 11 4B`.
 
 ## Posició del satèl·lit
 
-L'Arduino no pot anar a l'espai, però pot simular el moviment d'un satèl·lit. Suposem una òrbita circular a 400 km d'altura, al pla equatorial.
+L'Arduino no pot anar a l'espai, però pot simular el moviment d'un satèl·lit. Suposem una òrbita circular a 400 km d'altura, inclinada 30 graus respecte a l'equador.
 
-- Cada cert temps, la funció `simulate_orbit` calcula la posició a partir del temps transcorregut.
-- Les coordenades x, y, z tenen l'origen al centre de la Terra. L'eix z apunta al pol nord. Com que l'òrbita és equatorial, z és sempre 0.
-- Una òrbita real a 400 km dura uns 90 minuts. Per veure-la més ràpid, el temps s'accelera 90 vegades: una volta completa dura una mica més d'un minut.
+- Cada 15 segons, la funció `simulate_orbit` calcula la posició a partir del temps transcorregut.
+- Les coordenades x, y, z tenen l'origen al centre de la Terra. L'eix z apunta al pol nord.
+- Una òrbita real a 400 km dura uns 90 minuts. Per veure-la més ràpid, el temps s'accelera 9 vegades: una volta completa dura uns 10 minuts.
 - No es té en compte la rotació de la Terra.
 
 ## Mitjana de temperatures
@@ -182,43 +217,45 @@ Si arriben tres mitjanes seguides per sobre de la temperatura màxima, salta una
 
 ## Alarmes
 
-| Situació | Què passa |
-|---|---|
-| El sensor DHT11 falla 5 segons o passa de 31 ºC | El satèl·lit envia `ALARMA` |
-| El sensor de distància no rep eco | com s'avisa a terra] |
-| Tres mitjanes seguides superen el màxim | Alarma a la interfície |
-| Arriba un missatge amb el checksum incorrecte | Es descarta i es registra una alarma de missatge corrupte |
-| Terra no rep res durant 5 segons | S'encén el LED de pèrdua de comunicació. S'apaga quan tornen a arribar dades. |
+De més a menys greu:
 
-Totes les alarmes queden guardades al registre d'esdeveniments.
+| Alarma | Quan salta | LED | So |
+|---|---|---|---|
+| Comunicació | 30 segons sense rebre cap paquet correcte | Vermell | Sirena de dos tons |
+| Sensor | Error del DHT11 o temperatura de més de 31 °C, o 4 mesures seguides sense resposta del sensor de distància | Groc (pin 7) | 3 xiulets aguts |
+| Temperatura | 3 mitjanes seguides per sobre del màxim | Groc (pin 6) | Xiulet llarg |
+| Ordre | El satèl·lit no confirma una ordre després de 4 intents | Blau | 2 xiulets greus |
+
+El brunzidor sona 5 segons i el LED queda encès fins que l'alarma s'apaga. Si n'hi ha diverses alhora, sona la més greu.
 
 ## Registre d'esdeveniments
 
-El sistema guarda tres tipus d'esdeveniments:
+El sistema guarda quatre tipus d'esdeveniments:
 
 | Tipus | Exemples |
 |---|---|
-| **Comanda** | Ordres enviades al satèl·lit: `PARAR`, canvi de període... |
-| **Alarma** | Missatge corrupte, temperatura excessiva, pèrdua de comunicació... |
-| **Observació** | Text escrit per l'usuari: "surto un moment a dinar" |
+| **Comando** | Ordres enviades al satèl·lit: iniciar, canvi de període... |
+| **Alarma** | Temperatura excessiva, pèrdua de comunicació, ordre no confirmada... |
+| **Observacion** | Text escrit per l'usuari |
+| **Satelite real** | Paquets rebuts de TinyGS |
 
-Cada esdeveniment té la data i l'hora, el tipus i una descripció. Es guarden en un fitxer de text, una línia per esdeveniment, perquè no es perdin en tancar el programa:
+Es guarden a `Datos/eventos.txt`, una línia per esdeveniment, perquè no es perdin en tancar el programa:
 
 ```
-2026-12-05 10:32:15;COMANDA;PARAR
-2026-12-05 10:33:02;ALARMA;Missatge corrupte
-2026-12-05 10:40:47;OBSERVACIO;Surto un moment a dinar
+19/12/2026;20:08:56;Comando;Iniciar envio de temperatura
+19/12/2026;20:02:51;Alarma;No se reciben latidos del satelite
 ```
 
-Des de la interfície es poden consultar filtrant per dia i per tipus.
+Des de la interfície es poden consultar filtrant per dia, per hora i per tipus.
 
 ## Tests
 
-La carpeta `tests/` conté els tests unitaris:
+La carpeta `Tests/` conté els programes de prova:
 
 - Sensor de distància
 - Mòdul LoRa
 - Tests Python Terra
+- `Test_Alarmas`: LEDs i brunzidor de l'Arduino de terra
 
 ## Ús de la IA
 
