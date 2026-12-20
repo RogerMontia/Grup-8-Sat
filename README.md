@@ -263,7 +263,6 @@ Cada test prova una sola part del sistema. Així, si alguna cosa falla, trobem d
 
 **Els 5 V i el mòdul LoRa.** L'Arduino treballa a 5 V i el mòdul LoRa a 3,3 V. Connectar el TX de l'Arduino directament al RXD del mòdul el podia fer funcionar malament, així que hi vam posar un divisor de tensió.
 
-**Missatges d'altres grups.** Quan provàvem LoRa a classe amb altres grups, l'estació podia rebre els missatges d'un altre satèl·lit. Vam canviar la freqüència dels nostres mòduls amb el DRF Tool perquè només ens escoltessin entre ells.
 
 **El sensor de distància.** A la prova del 19/12 el sensor de distància va deixar de respondre. No era el codi: era un cable mal connectat. Per trobar errors així vam fer el `Test_Sensor_Distancia`.
 
