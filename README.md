@@ -77,7 +77,7 @@ Cada Arduino porta el seu mòdul LoRa (xip SX1276), connectat igual a les dues p
 |---|---|
 | Pin 5 (TXD) | Pin 10 (RX) |
 | Pin 4 (RXD) | Pin 11 (TX), **a través d'un divisor de tensió** |
-| VCC | 3,3 V o 5 V, segons el mòdul |
+| VCC | 3,3 V |
 | GND | GND |
 
 El mòdul LoRa treballa a 3,3 V i l'Arduino a 5 V. Rebre 3,3 V pel pin RX no és un problema per a l'Arduino, però enviar 5 V al RXD del mòdul el pot fer funcionar malament. Per això el senyal del pin 11 passa per un divisor de tensió que el redueix a uns 3,3 V.
