@@ -125,8 +125,10 @@ Per rebre paquets de satèl·lits reals cal una estació TinyGS pròpia. Posa el
 ### Control
 
 - **Iniciar / Parar / Reanudar**: comença, atura o continua l'enviament de dades.
+- **Dades actives**: tres caselles per parar o reprendre per separat la temperatura i humitat, la distància i la posició. Actuen al moment, sense prémer **Aplicar configuració**.
 - **Període de temperatura i humitat**: cada quants segons s'envien les dades del DHT11.
 - **Període del radar**: cada quants segons es mesura la distància (en mode fix).
+- **Període de la posició**: cada quants segons s'envia la posició, de 5 a 255.
 - **Orientació**: angle fix del sensor de distància, de 0 a 180 graus.
 - **Mode radar**: fix (mira a l'angle triat) o rastreig (escombrat continu de 0 a 180 graus).
 - **Càlcul de la mitjana**: al satèl·lit o a l'ordinador.
@@ -196,6 +198,8 @@ Les ordres són paquets de 5 bytes: `0xAA`, `0x10`, codi, valor i checksum.
 | `0xF2` | 0 | Reprendre |
 | `1` | segons | Període de temperatura i humitat |
 | `2` | 0-180 | Orientació fixa del sensor de distància |
+| `3` | 5-255 | Període de la posició, en segons |
+| `4` | 0-7 | Dades actives, amb un bit per dada: 1 temperatura i humitat, 2 distància, 4 posició (7: totes) |
 | `5` | 0 / 1 | Mitjana calculada a terra (0) o al satèl·lit (1) |
 | `7` | 0 / 1 | Radar en mode fix (0) o rastreig (1) |
 | `8` | segons | Període del radar |
@@ -222,7 +226,7 @@ Exemple: 24,60 °C i 45,00 % d'humitat s'envien com a `AA 01 9C 09 94 11 4B`.
 
 L'Arduino no pot anar a l'espai, però pot simular el moviment d'un satèl·lit. Suposem una òrbita circular a 400 km d'altura, inclinada 30 graus respecte a l'equador.
 
-- Cada 15 segons, la funció `simulate_orbit` calcula la posició a partir del temps transcorregut.
+- Cada 15 segons (es pot canviar des de la interfície), la funció `simulate_orbit` calcula la posició a partir del temps transcorregut.
 - Les coordenades x, y, z tenen l'origen al centre de la Terra. L'eix z apunta al pol nord.
 - Una òrbita real a 400 km dura uns 90 minuts. Per veure-la més ràpid, el temps s'accelera 9 vegades: una volta completa dura uns 10 minuts.
 - No es té en compte la rotació de la Terra.
@@ -243,7 +247,7 @@ De més a menys greu:
 | Alarma | Quan salta | LED | So |
 |---|---|---|---|
 | Comunicació | 30 segons sense rebre cap paquet correcte | Vermell | Sirena de dos tons |
-| Sensor | Error del DHT11 o temperatura de més de 31 °C, o 4 mesures seguides sense resposta del sensor de distància | Groc (pin 7) | 3 xiulets aguts |
+| Sensor | Error del DHT11, o 4 mesures seguides sense resposta del sensor de distància | Groc (pin 7) | 3 xiulets aguts |
 | Temperatura | 3 mitjanes seguides per sobre del màxim | Groc (pin 6) | Xiulet llarg |
 | Ordre | El satèl·lit no confirma una ordre després de 4 intents | Blau | 2 xiulets greus |
 
@@ -256,7 +260,7 @@ El sistema guarda quatre tipus d'esdeveniments:
 | Tipus | Exemples |
 |---|---|
 | **Comando** | Ordres enviades al satèl·lit: iniciar, canvi de període... |
-| **Alarma** | Missatge corrupte, temperatura excessiva, pèrdua de comunicació, ordre no confirmada... |
+| **Alarma** | Missatge corrupte, temperatura excessiva, sensor de distància sense resposta, pèrdua de comunicació, ordre no confirmada... |
 | **Observacion** | Text escrit per l'usuari |
 | **Satelite real** | Paquets rebuts de TinyGS |
 

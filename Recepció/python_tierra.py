@@ -95,6 +95,11 @@ radar_distancias = []
 
 contador_radar = 0
 
+# Fallo del sensor de distancia: medidas seguidas sin respuesta (-2).
+# Son 4, igual que en el Arduino de tierra, que enciende el LED y el buzzer.
+MEDIDAS_FALLO_DISTANCIA = 4
+distancias_sin_sensor = 0
+
 # Modo rastreo: ultimo angulo recibido y sentido del barrido (1 sube, -1 baja, 0 aun no se sabe)
 ultimo_angulo_radar = None
 sentido_radar = 0
@@ -812,6 +817,24 @@ def IniciarClick():
     print("\n[COMANDO] Envio de datos iniciado\n")
 
 
+# Deja un hueco en las graficas de temperatura para que se vea que el envio se ha parado.
+def CortarGraficas():
+
+    tiempo = time.time() - tiempo_inicio
+
+    eje_x.append(tiempo)
+    temperaturas.append(float('nan'))
+
+    tiempos_medias.append(tiempo)
+    medias.append(float('nan'))
+
+    linea_grafica.set_data(eje_x, temperaturas)
+    linea_grafica_media.set_data(tiempos_medias, medias)
+
+    canvas_temp.draw_idle()
+    canvas_media.draw_idle()
+
+
 # Boton PARAR
 # Detiene el envío de temperatura y deja un hueco en las gráficas.
 # Detiene la recepcion de temperatura en la interfaz y envia PARAR. Mantiene el historial.
@@ -826,19 +849,7 @@ def PararClick():
     print("\n[COMANDO] Envio de datos detenido\n")
 
     # Crear un espacio en blanco en las graficas
-    tiempo = time.time() - tiempo_inicio
-
-    eje_x.append(tiempo)
-    temperaturas.append(float('nan'))
-
-    tiempos_medias.append(tiempo)
-    medias.append(float('nan'))
-
-    linea_grafica.set_data(eje_x, temperaturas)
-    linea_grafica_media.set_data(tiempos_medias, medias)
-
-    canvas_temp.draw_idle()
-    canvas_media.draw_idle()
+    CortarGraficas()
 
     # Parar solamente el envio de temperatura
     EnviarComando("PARAR","Parar envio de temperatura")
@@ -857,6 +868,23 @@ def ReanudarClick():
     funcionando = True
 
     print("\n[COMANDO] Envio de datos reanudado\n")
+
+
+# Casillas de datos activos
+# Devuelve un numero con un bit por dato: 1 temperatura y humedad, 2 distancia, 4 posicion.
+def DatosActivos():
+    return activo_th.get() + 2 * activo_distancia.get() + 4 * activo_posicion.get()
+
+
+# Para o reanuda un solo dato al marcar o desmarcar su casilla.
+# Parametros: casilla es la variable de la casilla y nombre, el dato que aparece en el registro.
+def CambiarDatoActivo(casilla, nombre):
+
+    accion = "Reanudar" if casilla.get() else "Parar"
+    EnviarParametro("4", DatosActivos(), accion + " envio de " + nombre)
+
+    if casilla is activo_th and not casilla.get() and funcionando:
+        CortarGraficas()
 
 
 # 15. CONFIGURACION DE LOS PARAMETROS DEL SATELITE
@@ -878,12 +906,23 @@ def AplicarTodo():
         nuevo_periodo = int(entrada_periodo.get())
         nueva_orientacion = int(entrada_orientacion.get())
         nuevo_periodo_distancia = int(entrada_periodo_distancia.get())
+        nuevo_periodo_posicion = int(entrada_periodo_posicion.get())
 
         nuevo_modo = modo_var.get()
         modo_radar = radar_var.get()
 
         if nuevo_periodo <= 0 or nuevo_periodo_distancia <= 0:
             messagebox.showerror("Error","Los periodos deben ser mayores que cero.")
+            return
+
+        # El valor viaja en un solo byte: no puede pasar de 255.
+        if nuevo_periodo > 255 or nuevo_periodo_distancia > 255:
+            messagebox.showerror("Error","Los periodos no pueden ser mayores que 255 segundos.")
+            return
+
+        # Minimo 5 s: el satelite necesita turnos de radio para los demas datos.
+        if not 5 <= nuevo_periodo_posicion <= 255:
+            messagebox.showerror("Error","El periodo de posicion debe estar entre 5 y 255 segundos.")
             return
 
         if not 0 <= nueva_orientacion <= 180:
@@ -931,6 +970,8 @@ def AplicarTodo():
         EnviarParametro("2",nueva_orientacion,"Cambiar orientacion")
         EnviarParametro("7",modo_radar,"Cambiar modo del radar")
         EnviarParametro("8",nuevo_periodo_distancia,"Cambiar periodo de distancia")
+        EnviarParametro("3",nuevo_periodo_posicion,"Cambiar periodo de posicion")
+        EnviarParametro("4",DatosActivos(),"Cambiar datos activos")
 
         print("[CONFIGURACION] Parametros actualizados")
 
@@ -1081,6 +1122,7 @@ def ProcesarTinyGS():
 def ActualizarGrafica():
 
     global ultimo_latido, alarma_latido
+    global distancias_sin_sensor
     global ultimas_temperaturas
     global contador_radar, ultimo_angulo_radar, sentido_radar
 
@@ -1172,6 +1214,17 @@ def ActualizarGrafica():
 
                         if modoRadar == 0:
                             angulo = orientacionRadar
+
+                        # La alarma se registra una sola vez por fallo; cualquier
+                        # medida con respuesta reinicia el contador.
+                        if distancia <= -2:
+                            distancias_sin_sensor += 1
+
+                            if distancias_sin_sensor == MEDIDAS_FALLO_DISTANCIA:
+                                RegistrarAlarma("El sensor de distancia no responde")
+
+                        else:
+                            distancias_sin_sensor = 0
 
                         if distancia <= -2:
                             print("[RADAR] Angulo:",angulo,"º | El sensor de distancia no responde")
@@ -1431,6 +1484,27 @@ Label(config_frame, text="Periodo distancia:", bg="#f2f4f7").grid(row=2, column=
 entrada_periodo_distancia = Entry(config_frame, width=7)
 entrada_periodo_distancia.insert(0, "5")
 entrada_periodo_distancia.grid(row=2, column=5)
+
+Label(config_frame, text="Periodo posición:", bg="#f2f4f7").grid(row=2, column=6, padx=5)
+entrada_periodo_posicion = Entry(config_frame, width=7)
+entrada_periodo_posicion.insert(0, "15")
+entrada_periodo_posicion.grid(row=2, column=7)
+
+# Casillas para parar y reanudar cada dato por separado (actuan al momento)
+activo_th = IntVar(value=1)
+activo_distancia = IntVar(value=1)
+activo_posicion = IntVar(value=1)
+
+Label(config_frame, text="Datos activos:", bg="#f2f4f7").grid(row=3, column=0, padx=5, pady=5)
+casilla_th = Checkbutton(config_frame, text="Temperatura y humedad", variable=activo_th, bg="#f2f4f7",
+                         command=lambda: CambiarDatoActivo(activo_th, "temperatura y humedad"))
+casilla_th.grid(row=3, column=1, columnspan=2, sticky="w")
+casilla_distancia = Checkbutton(config_frame, text="Distancia", variable=activo_distancia, bg="#f2f4f7",
+                                command=lambda: CambiarDatoActivo(activo_distancia, "distancia"))
+casilla_distancia.grid(row=3, column=4)
+casilla_posicion = Checkbutton(config_frame, text="Posición", variable=activo_posicion, bg="#f2f4f7",
+                               command=lambda: CambiarDatoActivo(activo_posicion, "posicion"))
+casilla_posicion.grid(row=3, column=6)
 
 # 22. BOTON APLICAR Y ESTADO
 Button(window, text="APLICAR CONFIGURACIÓN", command=AplicarTodo, bg="#343a40", fg="white").grid(row=3, column=0,pady=5, padx=20, sticky='ew')

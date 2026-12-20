@@ -19,7 +19,6 @@ const double M = 5.97219e24;
 const double R_EARTH = 6371000;
 const double ALTITUDE = 400000;
 const double EARTH_ROTATION_RATE = 7.2921159e-5;
-const unsigned long MILLIS_BETWEEN_UPDATES = 15000;
 const double TIME_COMPRESSION = 9.0;
 
 // Instante de la siguiente actualización orbital y valores calculados en setup.
@@ -30,6 +29,8 @@ double r;
 // Configuración inicial de los sensores y del radar.
 int periodoTH = 3;
 int periodoDistancia = 3;
+int periodoPosicion = 15;           // segundos entre envios de la posicion
+const int PERIODO_POSICION_MIN = 5; // para dejar turnos de radio a los demas datos
 int orientacion = 90;
 
 // Estados del sistema: permiten activar o detener cada función.
@@ -37,6 +38,12 @@ bool enviandoDatos = false;
 bool radarActivo = false;
 bool falloDetectado = false;
 bool alarmaEnviada = false;
+
+// Datos que se envían mientras el sistema está en marcha. Cada uno se puede parar por separado.
+bool enviarTH = true;
+bool enviarDistancia = true;
+bool enviarPosicion = true;
+
 bool modoRastreo = false;
 bool calcularMediaSat = false;
 bool Simulacion = false;
@@ -127,7 +134,7 @@ void setup() {
     delay(700);
 
     // Calcula el radio y el periodo de la órbita circular.
-    nextUpdate = MILLIS_BETWEEN_UPDATES;
+    nextUpdate = millis() + periodoPosicion * 1000UL;
     r = R_EARTH + ALTITUDE;
     real_orbital_period = 2 * PI * sqrt(pow(r, 3) / (G * M));
 
@@ -157,8 +164,18 @@ void loop() {
         mediaPendiente = "";
     }
 
+    // Envía la posición orbital cuando corresponde y el canal está libre.
+    // Va antes que la temperatura y el radar: como se envía con menos frecuencia,
+    // si fuera la última los demás datos ocuparían siempre el canal.
+    if (enviandoDatos && enviarPosicion && CanalLibre() &&
+        (long)(millis() - nextUpdate) >= 0) {
+        unsigned long currentTime = millis();
+        simulate_orbit(currentTime, PI/6, 0);
+        nextUpdate = currentTime + periodoPosicion * 1000UL;
+    }
+
     // Lee temperatura y humedad cuando llega el momento de la siguiente medida.
-    if (enviandoDatos && CanalLibre() &&
+    if (enviandoDatos && enviarTH && CanalLibre() &&
         (long)(millis() - proximaLectura) >= 0) {
 
         // Convierte el periodo de segundos a milisegundos.
@@ -169,8 +186,9 @@ void loop() {
         float t = dht.readTemperature();
         ReanudarServo();
 
-        // Comprueba si la lectura es válida según el límite definido.
-        if (isnan(h) || isnan(t) || t > 31) {
+        // Solo es un fallo si el sensor no da ningún valor. Una temperatura alta es
+        // un dato bueno: se envía, y la alarma del límite la gestiona Python.
+        if (isnan(h) || isnan(t)) {
             proximaLectura = millis() + 2000UL;
 
             // Envía el aviso inicial solo cuando aparece un fallo nuevo.
@@ -226,17 +244,8 @@ void loop() {
         Serial.println("[ALARMA] Fallo persistente del sensor");
     }
 
-    // Actualiza el radar y la posición orbital mientras el sistema está activo.
-    if (enviandoDatos) {
-    ActualizarRadar();
-
-        // Actualiza la órbita cuando corresponde y el canal está libre.
-        unsigned long currentTime = millis();
-        if (currentTime > nextUpdate && CanalLibre()) {
-            simulate_orbit(currentTime,PI/6, 0);
-            nextUpdate = currentTime + MILLIS_BETWEEN_UPDATES;
-        }
-    }
+    // Actualiza el radar mientras el sistema está activo.
+    if (enviandoDatos && enviarDistancia) ActualizarRadar();
 
     // Envía un latido si no se ha enviado otro mensaje recientemente.
     if (millis() - ultimoEnvio >= periodoLatido) {
@@ -269,8 +278,8 @@ void RecibirComandos() {
                 if (codigo == 0xF0) mensaje = "INICIAR";
                 else if (codigo == 0xF1) mensaje = "PARAR";
                 else if (codigo == 0xF2) mensaje = "REANUDAR";
-                else if (codigo == 1 || codigo == 2 || codigo == 5 ||
-                         codigo == 7 || codigo == 8 || codigo == 9) {
+                else if (codigo == 1 || codigo == 2 || codigo == 3 || codigo == 4 ||
+                         codigo == 5 || codigo == 7 || codigo == 8 || codigo == 9) {
                     mensaje = String(codigo) + ":" + String(valor);
                 }
 
@@ -345,6 +354,28 @@ void ProcesarComando(String mensaje) {
         orientacion = valor;
         if (!modoRastreo) MoverServoFijo(orientacion);
         Serial.println("[CONFIGURACION] Orientacion actualizada");
+    }
+
+    // Cambia el intervalo de envío de la posición orbital.
+    else if (codigo == 3 && valor >= PERIODO_POSICION_MIN) {
+        periodoPosicion = valor;
+        nextUpdate = millis();
+        Serial.println("[CONFIGURACION] Periodo de posicion actualizado");
+    }
+
+    // Para o reanuda cada dato por separado. El valor lleva un bit por dato:
+    // 1 = temperatura y humedad, 2 = distancia, 4 = posición (7 = todos).
+    else if (codigo == 4 && valor >= 0 && valor <= 7) {
+        enviarTH = valor & 1;
+        enviarDistancia = valor & 2;
+        enviarPosicion = valor & 4;
+
+        // Con la temperatura parada no debe saltar una alarma ni salir una media pendiente.
+        if (!enviarTH) {
+            falloDetectado = false;
+            mediaPendiente = "";
+        }
+        Serial.println("[CONFIGURACION] Datos activos actualizados");
     }
 
     // Activa o desactiva la media y reinicia sus datos.
