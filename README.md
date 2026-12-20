@@ -141,7 +141,7 @@ Totes les gràfiques estan integrades a la finestra i s'actualitzen en temps rea
 - **Temperatura**, amb la mitjana de les 10 últimes temperatures.
 - **Radar**: angle del servo i distància mesurada.
 - **Òrbita**: vista en 3D i projecció en 2D sobre el pla X-Y.
-- **Satèl·lit real**: paquets rebuts de TinyGS i potència del senyal de cadascun. Quan coneixem el format, els bytes es converteixen en dades reals: temperatura (MorSat-1 i CSTP-1.2), bateria (CSTP-1.2), hora i òrbita (Tianqi) i posició, altura i velocitat (KOSAR). Hem deduït els camps a partir dels paquets rebuts i dels valors que publica la web de TinyGS; la resta surt com a «Recibido, datos sin identificar».
+- **Satèl·lit real**: paquets rebuts de TinyGS i potència del senyal de cadascun. Quan coneixem el format, els bytes es converteixen en dades reals: temperatura (MorSat-1 i CSTP-1.2), bateria (CSTP-1.2), hora i òrbita (Tianqi) i posició, altura i velocitat (KOSAR). Hem deduït els camps a partir dels paquets rebuts i dels valors que publica la web de TinyGS; la resta surt com a «Recibido, datos sin identificar». Amb un doble clic en un paquet s'obre la fitxa del seu satèl·lit a la web de TinyGS.
 
 | Radar | Satèl·lit real (TinyGS) |
 |---|---|

@@ -13,6 +13,8 @@ import json
 import base64
 import ssl
 import re
+import webbrowser
+from urllib.parse import quote
 
 # Libreria MQTT para recibir los paquetes del satelite real (TinyGS)
 # Instalar con: pip install paho-mqtt
@@ -1180,6 +1182,18 @@ def MostrarPaqueteReal(fecha_hora, satelite, rssi, snr, frecuencia, datos_hex, d
     estado_satelite_real.config(text="🛰 Último paquete real: " + satelite + " (" + fecha_hora + ")")
 
 
+# Doble clic en un paquete: abre en el navegador la ficha de su satelite en TinyGS.
+def AbrirFichaSatelite(evento):
+    fila = tabla_reales.identify_row(evento.y)
+    if fila == "":
+        return      # doble clic en la cabecera o en una zona vacia
+
+    satelite = tabla_reales.set(fila, "Satelite")
+    if satelite != "-":
+        # quote cambia los espacios y simbolos del nombre para que sirvan en una direccion web
+        webbrowser.open("https://app.tinygs.com/satellite/" + quote(satelite, safe=""))
+
+
 # Actualiza la gráfica de intensidad de señal de los paquetes reales.
 def DibujarGraficaRSSI():
     linea_rssi.set_data(horas_reales, rssi_reales)
@@ -1804,6 +1818,8 @@ for columna, ancho in (("Fecha y hora", 130), ("Satelite", 110), ("RSSI", 60), (
     tabla_reales.heading(columna, text=columna)
     tabla_reales.column(columna, width=ancho)
 tabla_reales.grid(row=0, column=0, sticky="nsew")
+tabla_reales.bind("<Double-1>", AbrirFichaSatelite)
+Label(frame_historial, text="Doble clic en un paquete para ver la ficha de su satélite en TinyGS", bg="#f2f4f7", fg="#5f6b7a").grid(row=1, column=0, sticky="w")
 
 # Gráfica de la intensidad de señal de los paquetes del satélite real.
 fig_rssi = Figure(figsize=(3.5, 3), dpi=100)
