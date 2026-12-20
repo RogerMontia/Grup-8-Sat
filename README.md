@@ -2,7 +2,7 @@
 
 Projecte de comunicació entre un satèl·lit i una estació de terra fet amb dos Arduinos.
 
-El satèl·lit mesura la temperatura i la humitat (DHT11) i la distància als objectes propers (HC-SR04 sobre un servo). També simula la seva posició en òrbita. Envia les dades per ràdio LoRa a l'Arduino de terra, que les passa a l'ordinador i avisa de les alarmes amb LEDs i un brunzidor. A l'ordinador, un programa en Python mostra les gràfiques, el radar, l'òrbita i el registre d'esdeveniments. També rep paquets de satèl·lits reals a través de la xarxa TinyGS.
+El satèl·lit mesura la temperatura i la humitat (DHT11) i la distància als objectes que es troben a prop (El sensor de distància HC-SR04 es troba sobre un servomotor). També simula la seva posició en òrbita. Envia les dades per ràdio LoRa a l'Arduino de terra, les quals les passa a l'ordinador i avisa de les alarmes amb LEDs i un brunzidor. A l'ordinador, un programa de Python mostra les gràfiques, el radar, l'òrbita i el registre d'esdeveniments ocurreguts. També rep paquets de satèl·lits reals a través de la xarxa TinyGS.
 
 **Ciències de la Computació · Grup 8**: Roger Montia, Marc Giménez i Nora Fernández.
 
@@ -288,7 +288,7 @@ Cada test prova una sola part del sistema, per trobar ràpidament un cable mal p
 
 ### Com l'hem fet servir
 
-Hem fet servir principalment Claude i ChatGPT.
+Hem fet servir principalment Claude i ChatGPT, amb Gemini per crear la imatge del principi.
 
 | Part | Ús de la IA |
 |---|---|
