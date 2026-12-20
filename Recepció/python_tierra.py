@@ -1030,8 +1030,8 @@ def ProcesarPaqueteReal(datos):
 # SATELITE REAL: convertir los bytes de los paquetes en datos reales
 # ------------------------------------------------------------
 # Cada satelite usa su propio formato y casi ninguno lo publica. Aqui solo estan
-# los campos que hemos deducido y comprobado con paquetes recibidos
-# (la hora coincide con la de recepcion y la orbita es posible).
+# los campos que hemos comprobado: comparando los bytes con los valores que publica
+# la web de TinyGS, o porque la hora coincide con la de recepcion.
 # Lo que no conocemos se deja como "Recibido, datos sin identificar".
 
 RADIO_TIERRA = 6371000      # metros
@@ -1104,6 +1104,24 @@ def DescifrarKosar(datos):
     return textos
 
 
+# MorSat-1: cuatro temperaturas en centesimas de grado (pueden ser negativas).
+# Son las de sus circuitos de 3,3 V, 5 V, 4 V y 9 V, en este orden.
+def DescifrarMorsat(datos):
+    contador = struct.unpack("<H", datos[13:15])[0]
+    grados = [valor / 100 for valor in struct.unpack("<4h", datos[15:23])]
+    return ["Temp " + " / ".join(f"{g:.1f}" for g in grados) + " °C", "Contador " + str(contador)]
+
+
+# CSTP-1.2: temperatura del satelite y de la bateria, tension y carga.
+def DescifrarCstp(datos):
+    temperatura = struct.unpack("b", datos[30:31])[0]
+    minima, maxima = struct.unpack("2b", datos[35:37])
+    return [f"Temp {temperatura} °C",
+            f"Batería {datos[34]} %",
+            f"{datos[31] * 50 / 1000:.2f} V",
+            f"Temp batería {minima} a {maxima} °C"]
+
+
 # Elige el formato segun el satelite y devuelve el texto que se muestra en la ventana.
 def DescifrarPaquete(satelite, datos_hex):
     try:
@@ -1116,7 +1134,11 @@ def DescifrarPaquete(satelite, datos_hex):
             textos = DescifrarTianqi(datos)
         elif satelite.startswith("KOSAR") and datos[:6] == b"TINYGS":
             textos = DescifrarKosar(datos)
-        elif "CSTP" in satelite and datos[:4] == b"\x00\x02\x7E\xC0":
+        elif satelite == "MorSat-1" and len(datos) == 31 and datos[:2] == b"\x41\xA9":
+            textos = DescifrarMorsat(datos)
+        elif satelite == "CSTP-1.2" and len(datos) == 68 and datos[:4] == b"\x00\x02\x7E\xC0":
+            textos = DescifrarCstp(datos)
+        elif satelite.startswith("Surv_CSTP") and datos[:4] == b"\x00\x02\x7E\xC0":
             textos = ["Hora " + HoraSatelite(struct.unpack("<I", datos[6:10])[0])]
 
         if textos:
