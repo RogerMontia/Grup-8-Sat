@@ -1032,7 +1032,7 @@ def ProcesarPaqueteReal(datos):
 # Cada satelite usa su propio formato y casi ninguno lo publica. Aqui solo estan
 # los campos que hemos deducido y comprobado con paquetes recibidos
 # (la hora coincide con la de recepcion y la orbita es posible).
-# Lo que no conocemos se deja como "Formato desconocido".
+# Lo que no conocemos se deja como "Recibido, datos sin identificar".
 
 RADIO_TIERRA = 6371000      # metros
 SEGUNDOS_2018 = 1514764800  # 01/01/2018 en segundos Unix: origen del reloj de Tianqi
@@ -1123,7 +1123,7 @@ def DescifrarPaquete(satelite, datos_hex):
             return " | ".join(textos)
     except (ValueError, IndexError, struct.error, OverflowError, OSError):
         pass    # paquete incompleto o con un formato que no esperamos
-    return "Formato desconocido"
+    return "Recibido, datos sin identificar"
 
 
 # Poner un paquete real en la ventana (tabla, grafica y resumen)
