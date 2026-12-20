@@ -278,7 +278,7 @@ Hem fet servir sobretot Claude i ChatGPT, i Gemini per a la imatge del final del
 | Part | Ús de la IA |
 |---|---|
 | Codi | Resoldre errors que no havíem pogut solucionar i escriure algunes parts noves, com la descodificació dels paquets de TinyGS i el doble clic per obrir la fitxa del satèl·lit. Tot ho hem provat nosaltres. |
-| README | Redacció i ordre del text a partir de les nostres explicacions, i dibuix de l'esquema de connexions. |
+| README |Esquema general del ReadMe, i dibuix de l'esquema de connexions. |
 | Repositori | Ordenar les carpetes. |
-| Vídeo final | Muntatge, música, subtítols i rètols. Les veus i les gravacions són nostres. |
+| Vídeo final |Música i so ben posats, Subtítols, Rètols dels apartats, i gravació de pantalla de la terminal per mostrar els missatges de pantalla i col·locació dels audios en els moments precisos|
 | Pòster del final del vídeo | Fet amb Gemini a partir de fotos nostres. |
