@@ -4,6 +4,7 @@
 import serial
 import time
 import os
+import math
 import random
 import threading
 import queue
@@ -1025,22 +1026,124 @@ def ProcesarPaqueteReal(datos):
     MostrarPaqueteReal(fecha_hora, satelite, rssi, snr, frecuencia, datos_hex)
 
 
+# ------------------------------------------------------------
+# SATELITE REAL: convertir los bytes de los paquetes en datos reales
+# ------------------------------------------------------------
+# Cada satelite usa su propio formato y casi ninguno lo publica. Aqui solo estan
+# los campos que hemos deducido y comprobado con paquetes recibidos
+# (la hora coincide con la de recepcion y la orbita es posible).
+# Lo que no conocemos se deja como "Formato desconocido".
+
+RADIO_TIERRA = 6371000      # metros
+SEGUNDOS_2018 = 1514764800  # 01/01/2018 en segundos Unix: origen del reloj de Tianqi
+
+
+# Pasa segundos Unix a fecha y hora local.
+def HoraSatelite(segundos):
+    return time.strftime("%d/%m/%Y %H:%M:%S", time.localtime(segundos))
+
+
+# Calcula latitud, longitud y altura a partir de los elementos de la orbita.
+def PosicionOrbital(semieje, excentricidad, inclinacion, nodo, perigeo, anomalia, segundos):
+    inclinacion, nodo, perigeo, anomalia = map(math.radians, (inclinacion, nodo, perigeo, anomalia))
+
+    # Ecuacion de Kepler: se resuelve repitiendo el calculo
+    e = anomalia
+    for i in range(20):
+        e = anomalia + excentricidad * math.sin(e)
+
+    radio = semieje * (1 - excentricidad * math.cos(e))
+    verdadera = 2 * math.atan2(math.sqrt(1 + excentricidad) * math.sin(e / 2),
+                               math.sqrt(1 - excentricidad) * math.cos(e / 2))
+    angulo = perigeo + verdadera
+    x = math.cos(nodo) * math.cos(angulo) - math.sin(nodo) * math.sin(angulo) * math.cos(inclinacion)
+    y = math.sin(nodo) * math.cos(angulo) + math.cos(nodo) * math.sin(angulo) * math.cos(inclinacion)
+    latitud = math.degrees(math.asin(math.sin(angulo) * math.sin(inclinacion)))
+
+    # La Tierra gira: hay que restar su rotacion (dias desde el 01/01/2000 a las 12 h)
+    dias = (segundos - 946728000) / 86400
+    giro = 280.46061837 + 360.98564736629 * dias
+    longitud = (math.degrees(math.atan2(y, x)) - giro + 180) % 360 - 180
+
+    return latitud, longitud, (radio - RADIO_TIERRA) / 1000
+
+
+# Tianqi: hora del satelite y, en algunos paquetes, los elementos de su orbita.
+def DescifrarTianqi(datos):
+    segundos = SEGUNDOS_2018 + struct.unpack(">I", datos[3:7])[0]
+    textos = ["Hora " + HoraSatelite(segundos)]
+
+    if len(datos) >= 40 and datos[8:10] == b"\xF8\x04":
+        orbita = struct.unpack(">6f", datos[16:40])
+        if 6.5e6 < orbita[0] < 9e6 and 0 <= orbita[1] < 0.1:
+            latitud, longitud, altura = PosicionOrbital(*orbita, segundos)
+            textos.append(f"Lat {latitud:.1f}°")
+            textos.append(f"Lon {longitud:.1f}°")
+            textos.append(f"Altura {altura:.0f} km")
+            textos.append(f"Inclinación {orbita[2]:.1f}°")
+    return textos
+
+
+# KOSAR: lista de campos "06 06 60 tipo 43 numero" + un decimal de 4 bytes.
+def DescifrarKosar(datos):
+    campos = {}
+    for i in range(len(datos) - 9):
+        if datos[i:i + 3] == b"\x06\x06\x60" and datos[i + 4] == 0x43:
+            campos[(datos[i + 3], datos[i + 5])] = struct.unpack("<f", datos[i + 6:i + 10])[0]
+
+    textos = []
+    if (0x33, 1) in campos:
+        textos.append(f"Lat {campos[(0x33, 1)]:.1f}°")
+    if (0x33, 2) in campos:
+        textos.append(f"Lon {campos[(0x33, 2)]:.1f}°")
+    if (0x33, 3) in campos:
+        textos.append(f"Altura {campos[(0x33, 3)] / 1000:.0f} km")
+    if all((0x29, n) in campos for n in (1, 2, 3)):
+        velocidad = math.sqrt(sum(campos[(0x29, n)] ** 2 for n in (1, 2, 3)))
+        textos.append(f"Velocidad {velocidad / 1000:.2f} km/s")
+    return textos
+
+
+# Elige el formato segun el satelite y devuelve el texto que se muestra en la ventana.
+def DescifrarPaquete(satelite, datos_hex):
+    try:
+        datos = bytes.fromhex(datos_hex)
+        if datos == b"Error_CRC":
+            return "Paquete dañado (error CRC)"
+
+        textos = []
+        if satelite.startswith("Tianqi") and datos[0] == 0xEB:
+            textos = DescifrarTianqi(datos)
+        elif satelite.startswith("KOSAR") and datos[:6] == b"TINYGS":
+            textos = DescifrarKosar(datos)
+        elif "CSTP" in satelite and datos[:4] == b"\x00\x02\x7E\xC0":
+            textos = ["Hora " + HoraSatelite(struct.unpack("<I", datos[6:10])[0])]
+
+        if textos:
+            return " | ".join(textos)
+    except (ValueError, IndexError, struct.error, OverflowError, OSError):
+        pass    # paquete incompleto o con un formato que no esperamos
+    return "Formato desconocido"
+
+
 # Poner un paquete real en la ventana (tabla, grafica y resumen)
 # Actualiza la tabla y los datos del último paquete del satélite real.
 def MostrarPaqueteReal(fecha_hora, satelite, rssi, snr, frecuencia, datos_hex, dibujar=True):
     global paquetes_reales
 
     paquetes_reales += 1
+    descifrado = DescifrarPaquete(satelite, datos_hex)
 
     # Actualizar el resumen del ultimo paquete
     etiqueta_ultimo_sat.config(text="Satélite: " + satelite)
     etiqueta_ultimo_hora.config(text="Fecha y hora: " + fecha_hora)
     etiqueta_ultimo_senal.config(text="RSSI: " + str(rssi) + " dBm   |   SNR: " + str(snr) + " dB")
     etiqueta_ultimo_freq.config(text="Frecuencia: " + str(frecuencia) + " MHz")
+    etiqueta_ultimo_descifrado.config(text="Datos descifrados: " + descifrado)
     etiqueta_total.config(text="Paquetes recibidos: " + str(paquetes_reales))
 
     # Añadir el paquete a la tabla (el mas reciente arriba)
-    tabla_reales.insert("", 0, values=(fecha_hora, satelite, rssi, snr, datos_hex[:60]))
+    tabla_reales.insert("", 0, values=(fecha_hora, satelite, rssi, snr, descifrado, datos_hex[:60]))
 
     # Añadir el RSSI a la grafica
     try:
@@ -1422,7 +1525,7 @@ ventana_orbita.protocol("WM_DELETE_WINDOW", ventana_orbita.withdraw)
 
 ventana_satelite = Toplevel(window)
 ventana_satelite.title("Satélite real (TinyGS)")
-ventana_satelite.geometry("900x650")
+ventana_satelite.geometry("1300x680")
 ventana_satelite.configure(bg="#f2f4f7")
 ventana_satelite.withdraw()
 ventana_satelite.protocol("WM_DELETE_WINDOW", ventana_satelite.withdraw)
@@ -1664,6 +1767,8 @@ etiqueta_ultimo_senal = Label(frame_ultimo, text="RSSI: -   |   SNR: -", bg="#f2
 etiqueta_ultimo_senal.grid(row=2, column=0, sticky="w")
 etiqueta_ultimo_freq = Label(frame_ultimo, text="Frecuencia: -", bg="#f2f4f7")
 etiqueta_ultimo_freq.grid(row=3, column=0, sticky="w")
+etiqueta_ultimo_descifrado = Label(frame_ultimo, text="Datos descifrados: -", bg="#f2f4f7", fg="#0b7285", font=("Arial", 10, "bold"))
+etiqueta_ultimo_descifrado.grid(row=4, column=0, sticky="w")
 
 # Tabla con el historial de paquetes y grafica del RSSI
 frame_historial = Frame(ventana_satelite, bg="#f2f4f7")
@@ -1672,8 +1777,8 @@ frame_historial.columnconfigure(0, weight=3)
 frame_historial.columnconfigure(1, weight=2)
 frame_historial.rowconfigure(0, weight=1)
 
-tabla_reales = ttk.Treeview(frame_historial, columns=("Fecha y hora", "Satelite", "RSSI", "SNR", "Datos"), show="headings")
-for columna, ancho in (("Fecha y hora", 130), ("Satelite", 110), ("RSSI", 60), ("SNR", 50), ("Datos", 260)):
+tabla_reales = ttk.Treeview(frame_historial, columns=("Fecha y hora", "Satelite", "RSSI", "SNR", "Datos descifrados", "Datos en hexadecimal"), show="headings")
+for columna, ancho in (("Fecha y hora", 130), ("Satelite", 110), ("RSSI", 60), ("SNR", 50), ("Datos descifrados", 450), ("Datos en hexadecimal", 130)):
     tabla_reales.heading(columna, text=columna)
     tabla_reales.column(columna, width=ancho)
 tabla_reales.grid(row=0, column=0, sticky="nsew")
