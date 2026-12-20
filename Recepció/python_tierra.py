@@ -382,8 +382,8 @@ def LeerMensajeBinario():
         checksum = sum(paquete[1:-1]) & 0xFF
 
         if checksum != paquete[-1]:
-            print("Paquete corrupto. Se descarta.")
-            continue
+            # Se avisa a la ventana principal, que registra la alarma.
+            return "CORRUPTO"
 
         # Se separan los datos de la cabecera y del checksum.
         datos = paquete[2:-1]
@@ -1100,8 +1100,10 @@ def ActualizarGrafica():
         if linea is not None:
             mensaje = linea
 
-            if mensaje is None:
-                print("Mensaje corrupto. Se descarta.")
+            if mensaje == "CORRUPTO":
+                # No cuenta como latido: no es un mensaje valido.
+                print("[ALARMA] Mensaje corrupto. Se descarta.")
+                RegistrarAlarma("Mensaje corrupto (checksum incorrecto)")
 
             else:
                 # Cualquier mensaje correcto demuestra que el satelite funciona

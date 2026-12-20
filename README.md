@@ -77,7 +77,7 @@ Cada Arduino porta el seu mòdul LoRa (xip SX1276), connectat igual a les dues p
 |---|---|
 | Pin 5 (TXD) | Pin 10 (RX) |
 | Pin 4 (RXD) | Pin 11 (TX), **a través d'un divisor de tensió** |
-| VCC | < 3,3 V o 5 V segons el kit |
+| VCC | 3,3 V o 5 V, segons el mòdul |
 | GND | GND |
 
 El mòdul LoRa treballa a 3,3 V i l'Arduino a 5 V. Rebre 3,3 V pel pin RX no és un problema per a l'Arduino, però enviar 5 V al RXD del mòdul el pot fer funcionar malament. Per això el senyal del pin 11 passa per un divisor de tensió que el redueix a uns 3,3 V.
@@ -164,6 +164,14 @@ Tots els missatges són paquets binaris amb aquesta forma:
 
 Els nombres de més d'un byte s'envien amb el byte baix primer.
 
+### Checksum
+
+El checksum és la suma del tipus i de totes les dades, truncada a un byte (la capçalera `0xAA` no hi entra). El receptor la torna a calcular i, si no coincideix, descarta el missatge. Si el missatge corrupte arriba del satèl·lit, l'ordinador també registra una alarma.
+
+Exemple: el batec té tipus `0x05` i cap dada, de manera que s'envia `0xAA 0x05 0x05`.
+
+Per provar-ho, l'ordre `9` fa que el satèl·lit alteri el checksum del missatge següent.
+
 ### Del satèl·lit a terra
 
 | Tipus | Dades | Significat |
@@ -248,7 +256,7 @@ El sistema guarda quatre tipus d'esdeveniments:
 | Tipus | Exemples |
 |---|---|
 | **Comando** | Ordres enviades al satèl·lit: iniciar, canvi de període... |
-| **Alarma** | Temperatura excessiva, pèrdua de comunicació, ordre no confirmada... |
+| **Alarma** | Missatge corrupte, temperatura excessiva, pèrdua de comunicació, ordre no confirmada... |
 | **Observacion** | Text escrit per l'usuari |
 | **Satelite real** | Paquets rebuts de TinyGS |
 
