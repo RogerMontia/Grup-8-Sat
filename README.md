@@ -112,7 +112,7 @@ Per rebre paquets de satèl·lits reals cal tenir una estació TinyGS pròpia. A
 
 ## Ús de la interfície
 
-![Finestra principal, amb els controls i les gràfiques de temperatura](img/interfaz.png)
+![Finestra principal, amb els controls i les gràfiques](img/interfaz.png)
 
 ### Control
 
@@ -130,7 +130,7 @@ Per rebre paquets de satèl·lits reals cal tenir una estació TinyGS pròpia. A
 
 Les gràfiques són dins de la mateixa finestra i s'actualitzen en temps real:
 
-- Temperatura, amb la mitjana de les 10 últimes.
+- Temperatura i humitat a la mateixa gràfica, cadascuna amb el seu eix. Al costat, la mitjana de les 10 últimes temperatures.
 - Radar, amb l'angle del servo i la distància mesurada.
 - Òrbita, en 3D i projectada en 2D sobre el pla X-Y.
 - Satèl·lit real, amb els paquets rebuts de TinyGS i la potència del senyal de cadascun.
