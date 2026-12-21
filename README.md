@@ -321,17 +321,17 @@ Cada test prova una sola part del sistema, i així, quan alguna cosa falla, veie
 
 ## Problemes que hem trobat
 
-**El port sèrie ocupat.** Al principi el programa de Python no es podia connectar a l'Arduino. Teníem el monitor sèrie de l'Arduino IDE obert, i Windows no deixa que dos programes facin servir el mateix port alhora. Ho vam solucionar tancant el monitor sèrie i posant a `device` el port correcte.
+Al principi el programa de Python no es podia connectar a l'Arduino. Teníem obert el monitor sèrie de l'Arduino IDE, i Windows no deixa que dos programes facin servir el mateix port alhora. Ho vam arreglar tancant el monitor sèrie i posant a `device` el port correcte.
 
-**Els 5 V i el mòdul LoRa.** L'Arduino treballa a 5 V i el mòdul LoRa a 3,3 V. Connectar el TX de l'Arduino directament al RXD del mòdul el podia fer funcionar malament, així que hi vam posar un divisor de tensió.
+Amb els mòduls LoRa vam haver de vigilar la tensió. L'Arduino treballa a 5 V i el mòdul a 3,3 V, i si connectàvem el TX de l'Arduino directament al RXD del mòdul, el podia fer funcionar malament. Per això hi ha el divisor de tensió.
 
-**El sensor de distància.** A la prova del 19/12 el sensor de distància va deixar de respondre, i al final era un cable mal connectat. Per trobar errors així vam fer el `Test_Sensor_Distancia`.
+A la prova del 19/12 el sensor de distància va deixar de respondre, i al final era un cable mal connectat. Per trobar errors com aquest vam fer el `Test_Sensor_Distancia`.
 
-**Escoltar satèl·lits reals.** Al principi teníem l'antena a la finestra de casa, que és metàl·lica, i l'ESP32 no rebia res. A més, la primera antena que vam fer servir era molt poc potent. Amb l'antena de fil de coure i una bateria ens en vam anar al parc, i allà, en menys d'una hora, vam rebre 43 paquets de satèl·lits reals.
+Quan enviàvem moltes dades, la comunicació entre els LoRa se saturava i deixaven d'arribar missatges entre l'estació i el satèl·lit. Ho vam resoldre passant els missatges de text a binari, que ocupen molts menys bytes.
 
-**Llegir els paquets de TinyGS.** Cada satèl·lit envia les dades a la seva manera, i la majoria no publica el format. Per saber què volia dir cada byte, vam comparar els nostres paquets amb els valors que mostra la web de TinyGS. Ho hem aconseguit amb quatre satèl·lits; els altres paquets els mostrem com a dades sense identificar.
+Per escoltar satèl·lits reals, primer teníem l'antena a la finestra de casa, que és metàl·lica, i l'ESP32 no rebia res. La primera antena, a més, era molt poc potent. Amb l'antena de fil de coure i una bateria ens en vam anar al parc, i allà vam rebre 43 paquets en menys d'una hora.
 
-**Comunicació binària entre els LoRa.** Enviàvem tantes dades que la comunicació entre els LoRa se saturava, i llavors deixaven d'arribar missatges entre l'estació i el satèl·lit. Ho vam resoldre passant els missatges de text a binari, que ocupen molts menys bytes.
+Després calia entendre aquests paquets. Cada satèl·lit envia les dades a la seva manera i la majoria no publica el format, així que, per saber què volia dir cada byte, vam comparar els nostres paquets amb els valors que mostra la web de TinyGS. Ho hem aconseguit amb quatre satèl·lits. Els paquets dels altres surten com a dades sense identificar.
 
 ## Declaració d'ús de la IA
 
