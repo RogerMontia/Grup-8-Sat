@@ -1,3 +1,37 @@
+# ============================================================
+# PROTOCOLO DE APLICACIÓN
+# Todos los paquetes son binarios: 0xAA | tipo | datos | checksum
+#   - 0xAA: cabecera que marca el inicio del paquete.
+#   - checksum: suma del tipo y de todos los datos, módulo 256.
+#   - Los números de más de un byte van con el byte bajo primero.
+#
+# Del satélite a tierra (tipo: datos):
+#   0x01: temperatura x100 y humedad x100 (int16 + int16)
+#   0x02: ángulo (1 byte) y distancia en cm x100 (int32).
+#         -100: ningún obstáculo. -200: el sensor no responde.
+#   0x03: sin datos. Error al leer el DHT11.
+#   0x04: media de temperatura x100 (int16), calculada en el satélite.
+#   0x05: sin datos. Latido: se envía si hace 20 s que no se envía nada.
+#   0x06: tiempo, x, y, z (int32 cada uno). Posición en metros.
+#   0x07: sin datos. Alarma: el DHT11 lleva 5 s fallando.
+#   0x81: código y valor (1 + 1 bytes). Confirmación (ACK) de una orden.
+#
+# De tierra al satélite (5 bytes): 0xAA | 0x10 | código | valor | checksum
+#   0xF0 iniciar, 0xF1 parar, 0xF2 reanudar (valor 0)
+#   1: periodo de temperatura y humedad (s)
+#   2: orientación fija del sensor de distancia (0-180)
+#   3: periodo de la posición (5-255 s)
+#   4: datos activos, un bit por dato (1 temp. y humedad, 2 distancia, 4 posición)
+#   5: media calculada en tierra (0) o en el satélite (1)
+#   7: radar en modo fijo (0) o rastreo (1)
+#   8: periodo del radar (s)
+#   9: prueba, el satélite corrompe el checksum del paquete siguiente
+# Si el satélite no confirma una orden en 4-6 s, se reenvía (hasta 4 intentos).
+#
+# Del ordenador al Arduino de tierra (5 bytes, no salen por radio):
+#   0xAA | 0x20 | alarma (1 temperatura, 2 orden) | 1 encender, 0 apagar | checksum
+# ============================================================
+
 # 1. IMPORTACION DE LIBRERIAS
 # Serial comunica con Arduino; Tkinter crea la interfaz y Matplotlib las graficas.
 # Las colas y los hilos permiten recibir datos sin bloquear la ventana.
@@ -72,6 +106,7 @@ estado_tinygs = "Desconectado"
 
 # Listas de datos para las gráficas y el cálculo de la media.
 temperaturas = []
+humedades = []
 eje_x = []
 
 ultimas_temperaturas = []
@@ -772,7 +807,7 @@ def RegistrarMedia(media, tiempo):
 def IniciarClick():
 
     global funcionando, monitor_activo
-    global temperaturas, eje_x
+    global temperaturas, humedades, eje_x
     global ultimas_temperaturas, medias, tiempos_medias
     global tiempo_inicio, ultimo_latido, alarma_latido
     global medias_superiores, alarma_temperatura_activa
@@ -783,6 +818,7 @@ def IniciarClick():
 
     # Una nueva sesion empieza con las listas y los contadores vacios.
     temperaturas = []
+    humedades = []
     eje_x = []
 
     ultimas_temperaturas = []
@@ -805,6 +841,7 @@ def IniciarClick():
 
     # Limpiar las dos graficas
     linea_grafica.set_data([], [])
+    linea_humedad.set_data([], [])
     linea_grafica_media.set_data([], [])
 
     ax_temp.set_xlim(0, 10)
@@ -827,11 +864,13 @@ def CortarGraficas():
 
     eje_x.append(tiempo)
     temperaturas.append(float('nan'))
+    humedades.append(float('nan'))
 
     tiempos_medias.append(tiempo)
     medias.append(float('nan'))
 
     linea_grafica.set_data(eje_x, temperaturas)
+    linea_humedad.set_data(eje_x, humedades)
     linea_grafica_media.set_data(tiempos_medias, medias)
 
     canvas_temp.draw_idle()
@@ -1313,9 +1352,11 @@ def ActualizarGrafica():
                             tiempo = time.time() - tiempo_inicio
 
                             temperaturas.append(temperatura)
+                            humedades.append(humedad)
                             eje_x.append(tiempo)
 
                             linea_grafica.set_data(eje_x, temperaturas)
+                            linea_humedad.set_data(eje_x, humedades)
                             ax_temp.relim()
                             ax_temp.autoscale_view(scalex=False, scaley=True)
                             ActualizarEjes(tiempo)
@@ -1666,12 +1707,17 @@ frame_graficas.rowconfigure(0, weight=1)
 fig_temp = Figure(figsize=(5, 3), dpi=100)
 ax_temp = fig_temp.add_subplot(111)
 linea_grafica, = ax_temp.plot([], [], "r-", label="Temperatura")
-ax_temp.set_title("Temperatura")
+ax_temp.set_title("Temperatura y humedad")
 ax_temp.set_xlabel("Tiempo (s)")
 ax_temp.set_ylabel("Temperatura (°C)")
 ax_temp.grid(True)
-ax_temp.legend()
-fig_temp.subplots_adjust(left=0.12, right=0.97, top=0.83, bottom=0.3)
+# La humedad comparte el eje del tiempo y tiene su propio eje a la derecha (0-100 %).
+ax_hum = ax_temp.twinx()
+linea_humedad, = ax_hum.plot([], [], "g-", label="Humedad")
+ax_hum.set_ylabel("Humedad (%)")
+ax_hum.set_ylim(0, 100)
+ax_temp.legend(handles=[linea_grafica, linea_humedad], loc="upper left", fontsize=8)
+fig_temp.subplots_adjust(left=0.12, right=0.86, top=0.83, bottom=0.3)
 canvas_temp = FigureCanvasTkAgg(fig_temp, master=frame_graficas)
 canvas_temp.get_tk_widget().grid(row=0, column=0, sticky="nsew", padx=5)
 

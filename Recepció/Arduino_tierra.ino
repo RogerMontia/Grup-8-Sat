@@ -1,3 +1,37 @@
+// ============================================================
+// PROTOCOLO DE APLICACIÓN
+// Todos los paquetes son binarios: 0xAA | tipo | datos | checksum
+//   - 0xAA: cabecera que marca el inicio del paquete.
+//   - checksum: suma del tipo y de todos los datos, módulo 256.
+//   - Los números de más de un byte van con el byte bajo primero.
+//
+// Del satélite a tierra (tipo: datos):
+//   0x01: temperatura x100 y humedad x100 (int16 + int16)
+//   0x02: ángulo (1 byte) y distancia en cm x100 (int32).
+//         -100: ningún obstáculo. -200: el sensor no responde.
+//   0x03: sin datos. Error al leer el DHT11.
+//   0x04: media de temperatura x100 (int16), calculada en el satélite.
+//   0x05: sin datos. Latido: se envía si hace 20 s que no se envía nada.
+//   0x06: tiempo, x, y, z (int32 cada uno). Posición en metros.
+//   0x07: sin datos. Alarma: el DHT11 lleva 5 s fallando.
+//   0x81: código y valor (1 + 1 bytes). Confirmación (ACK) de una orden.
+//
+// De tierra al satélite (5 bytes): 0xAA | 0x10 | código | valor | checksum
+//   0xF0 iniciar, 0xF1 parar, 0xF2 reanudar (valor 0)
+//   1: periodo de temperatura y humedad (s)
+//   2: orientación fija del sensor de distancia (0-180)
+//   3: periodo de la posición (5-255 s)
+//   4: datos activos, un bit por dato (1 temp. y humedad, 2 distancia, 4 posición)
+//   5: media calculada en tierra (0) o en el satélite (1)
+//   7: radar en modo fijo (0) o rastreo (1)
+//   8: periodo del radar (s)
+//   9: prueba, el satélite corrompe el checksum del paquete siguiente
+// Si el satélite no confirma una orden en 4-6 s, se reenvía (hasta 4 intentos).
+//
+// Del ordenador al Arduino de tierra (5 bytes, no salen por radio):
+//   0xAA | 0x20 | alarma (1 temperatura, 2 orden) | 1 encender, 0 apagar | checksum
+// ============================================================
+
 #include <SoftwareSerial.h>
 
 // Comunicación con el módulo LoRa (RX, TX).
@@ -129,6 +163,9 @@ void ActualizarAlarmas() {
 byte pc[5];
 int nPC = 0;
 
+// Procesa un byte recibido del ordenador (parámetro b) y no devuelve nada.
+// Junta los bytes en un paquete de 5: si es de tipo 0x20, enciende o apaga
+// una alarma local; si no, lo reenvía al satélite por LoRa.
 void ProcesarBytePC(byte b) {
     if (nPC == 0 && b != 0xAA) { lora.write(b); return; }
     pc[nPC++] = b;
