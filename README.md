@@ -139,7 +139,7 @@ Dels paquets de TinyGS, quan en sabem el format, traiem dades de veritat: la tem
 
 | Radar | Satèl·lit real (TinyGS) |
 |---|---|
-| ![Radar amb els obstacles detectats](img/radar.png) | ![Paquet rebut del satèl·lit Surveillance-433](img/tinygs.png) |
+| ![Radar amb els obstacles detectats](img/radar.png) | ![Paquet rebut del satèl·lit Surveillance-433](img/satInt.png) |
 
 ![Òrbita del satèl·lit en 3D i en 2D](img/orbita.png)
 
