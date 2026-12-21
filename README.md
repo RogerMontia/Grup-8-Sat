@@ -106,7 +106,7 @@ Quan diversos grups proven LoRa alhora, una estació de terra pot rebre els miss
 
 ### TinyGS (opcional)
 
-Per rebre paquets de satèl·lits reals cal tenir una estació TinyGS pròpia. Al principi de `python_tierra.py`, posa el teu usuari i la teva contrasenya MQTT a `MQTT_USUARIO` i `MQTT_CONTRASENA`, i el nom de l'estació a `NOMBRE_ESTACION`. Si no hi poses res, la resta del programa funciona igual.
+Per rebre paquets de satèl·lits reals cal tenir una estació TinyGS pròpia. A [Recepció de satèl·lits reals](#recepció-de-satèllits-reals) expliquem com és la nostra. Al principi de `python_tierra.py`, posa el teu usuari i la teva contrasenya MQTT a `MQTT_USUARIO` i `MQTT_CONTRASENA`, i el nom de l'estació a `NOMBRE_ESTACION`. Si no hi poses res, la resta del programa funciona igual.
 
 > **No pugis mai aquestes claus al repositori.**
 
@@ -248,6 +248,66 @@ Es guarden a `Datos/eventos.txt`, una línia per esdeveniment, perquè no es per
 ```
 
 Des de la interfície es poden filtrar per dia, per hora i per tipus.
+
+## Recepció de satèl·lits reals
+
+A més del nostre satèl·lit simulat, tenim una estació que escolta satèl·lits que ara mateix són en òrbita. Forma part de [TinyGS](https://tinygs.com), una xarxa oberta d'estacions de tot el món que comparteixen els paquets que reben.
+
+### L'antena i la placa
+
+| L'antena sencera | La placa i el connector |
+|---|---|
+| ![Antena de fil de coure amb un fil vertical i quatre radials](img/antena.jpg) | ![Placa LILYGO T3 connectada a l'antena](img/antena_esp32.jpg) |
+
+L'antena l'hem fet nosaltres amb fil de coure i un connector daurat. Té un fil vertical, que és el que capta el senyal, i quatre fils inclinats cap avall, els radials, que fan de terra. En aquest tipus d'antena cada fil fa més o menys un quart de la longitud d'ona. A 433 MHz l'ona fa uns 69 cm, així que surten uns 17 cm per fil.
+
+Va enroscada directament a una placa LILYGO T3 V1.6.1, que porta una ESP32 i un mòdul LoRa. L'alimentem per USB amb una bateria externa, i així la podem portar a qualsevol lloc. Aquesta placa és independent dels dos Arduinos: no fa servir els seus mòduls LoRa ni el nostre protocol.
+
+### El camí d'un paquet
+
+1. El satèl·lit envia un paquet LoRa per ràdio, normalment al voltant dels 400 o dels 435 MHz.
+2. L'antena capta el senyal i la ràdio de la placa el converteix en bytes.
+3. La placa envia aquests bytes per WiFi al servidor de TinyGS.
+4. `python_tierra.py` està connectat a aquest servidor per MQTT i rep el paquet al moment, encara que l'estació sigui lluny de l'ordinador.
+5. El programa el guarda a `Datos/satelite_real.txt`, el mostra a la taula i, si en coneix el format, en treu les dades.
+
+### Quan passa un satèl·lit
+
+Un satèl·lit d'òrbita baixa només es pot escoltar els minuts que és per sobre de l'horitzó. TinyGS calcula les passades i configura la ràdio de l'estació per al satèl·lit que toca.
+
+![Passades previstes per al 21/12 entre les 10:20 i les 11:30](img/tinygs_passades.png)
+
+Cada corba és una passada, i l'altura és l'elevació: 0° vol dir a l'horitzó i 90°, just a sobre nostre. Com més elevació, més a prop passa i més fàcil és rebre'l. En aquesta gràfica el Polytech_Universe-3 havia de passar pel punt més alt cap a les 10:49, a més de 70°. El nostre programa en va guardar un paquet a les 10:50:23.
+
+### Què hem rebut
+
+El 20/12, entre les 11:27 i les 12:11, el programa va guardar 43 paquets:
+
+| Satèl·lit | Paquets | Freqüència (MHz) | Senyal (RSSI, dBm) |
+|---|---|---|---|
+| Tianqi | 21 | 400,27 i 400,45 | de -133,5 a -115,8 |
+| KOSAR 1.5 433 | 12 | 436,10 | de -131,8 a -123,3 |
+| Surv-ET-001 | 5 | 465,50 | de -131,8 a -125,3 |
+| CSTP-1.2 | 2 | 436,27 | -133,5 |
+| ANSAT-1 | 1 | 435,74 | -126,5 |
+| MorSat-1 | 1 | 435,00 | -125,5 |
+| Surv_CSTP_261114_A | 1 | 436,91 | -135,0 |
+
+Són senyals molt febles, i 37 dels 43 paquets van arribar per sota del nivell del soroll. LoRa els pot llegir igualment perquè escampa cada bit en un senyal llarg. A canvi és lent: un paquet de 100 bytes del Tianqi-25 triga 1,026 segons a arribar.
+
+![Paquets de la nostra estació els últims 30 dies, segons TinyGS](img/tinygs_paquets.png)
+
+A la gràfica de TinyGS el dia 20 surten 41 paquets i no 43, perquè només compta els que no estan repetits.
+
+![Posició dels satèl·lits quan vam rebre els seus paquets](img/tinygs_mapa.png)
+
+Al mapa, l'antena verda és la nostra estació i cada punt és la posició d'un satèl·lit quan en vam rebre un paquet. Alguns eren a més de 2.000 km.
+
+### Un paquet per dins
+
+![Fitxa d'un paquet del Tianqi-25 a la web de TinyGS](img/tinygs_tianqi25.jpg)
+
+Aquest és un dels paquets del Tianqi-25, rebut el 20/12 a les 12:11, quan el satèl·lit era a 897 km d'altura. A la vista hexadecimal es veuen els 100 bytes que va enviar, que comencen per `EB FC E8 10` i són els mateixos que va guardar el nostre programa. Aquest en concret porta gairebé tot zeros, i per això l'òrbita surt a 0. Al mapa hi ha les altres estacions que també el van rebre.
 
 ## Tests
 
