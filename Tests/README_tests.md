@@ -32,6 +32,45 @@ Cada programa prova una sola part del sistema. Els `.ino` s'obren amb l'Arduino 
 
 **Resultat esperat:** cada alarma encén el seu LED i fa el seu so.
 
+## Tests de Python
+
+`Test_Gràfiques`, `Test_Checksum` i `Test_Ficheros` s'executen a l'ordinador, amb l'Arduino de terra connectat per USB. Abans de començar:
+
+- Canvia `COM3` a la variable `device` pel port del teu Arduino.
+- Tanca el monitor sèrie de l'Arduino IDE.
+- Puja als dos Arduinos el codi de la versió que demana cada test. Les versions 2 i 3 són a les etiquetes `Versió2` i `Versió3` del repositori.
+
+| Fitxer | Missatges que entén | Codi dels Arduinos |
+|---|---|---|
+| `Grafica temperatura.py` | Text, com `1:23.4` | Els de les primeres proves |
+| `Grafica de radar.py` | Text, sense checksum | Versió 2 |
+| `Ficheros 1.py` | Text, sense checksum | Versió 2 |
+| `Checksum 1.py` | Text, amb checksum | Versió 3 |
+| `Grafica òrbita 3D.py` | Protocol binari | Versió 4 |
+
+### Test_Gràfiques
+
+1. Executa el fitxer de la gràfica que vulguis provar.
+2. Als de radar i òrbita, prem **INICIAR**. El de temperatura no té botons i dibuixa el que va arribant.
+
+**Resultat esperat:** la gràfica s'actualitza cada vegada que arriba una dada. A la de l'òrbita, prem **VER ÓRBITA** per veure la posició del satèl·lit en 3D.
+
+> `Grafica temperatura.py` espera un número a cada missatge. S'atura si en rep un sense número, com el batec (`5:`).
+
+### Test_Checksum
+
+1. Executa `Checksum 1.py` des d'un terminal, per poder llegir els missatges, i prem **INICIAR**.
+2. Mira el que surt al terminal cada vegada que arriba un missatge.
+
+**Resultat esperat:** `Mensaje correcto:` quan el checksum coincideix i `Mensaje corrupto. Se descarta.` quan no. Els missatges descartats no surten a les gràfiques.
+
+### Test_Ficheros
+
+1. Executa `Ficheros 1.py`, prem **INICIAR** i deixa que arribin unes quantes dades.
+2. Obre la carpeta `Datos`, que es crea al costat del test.
+
+**Resultat esperat:** hi ha un fitxer per a cada tipus de dada (`temperatura.txt`, `humedad.txt`, `distancia.txt`...) i cada línia porta la data i l'hora.
+
 ## Interficies_antigues
 
 Primeres versions de la interfície en Python, conservades per veure com ha evolucionat el projecte. Fan servir els missatges de text antics i **no funcionen amb els Arduinos de la versió 4**. Cal posar el port sèrie a la variable `device`.
