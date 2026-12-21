@@ -1,4 +1,4 @@
-// Llibreries necessàries per obrir el programa
+# Llibreries necessàries per obrir el programa
 
 pyserial 
 matplotlib
