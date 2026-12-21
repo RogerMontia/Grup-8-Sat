@@ -8,9 +8,12 @@ El satèl·lit mesura la temperatura i la humitat amb un DHT11 i la distància a
 
 Ciències de la Computació · Grup 8: Roger Montia, Marc Giménez i Nora Fernández.
 
-## Vídeo
+## Vídeos
 
-https://youtu.be/-yBJpZ4l2WU
+- Versió 1: https://www.youtube.com/watch?v=b4j67Jj1C08
+- Versió 2: https://www.youtube.com/watch?v=dPbrPl-H-1Q
+- Versió 3: https://youtu.be/G9eN251NBMU
+- Versió 4 (final): https://youtu.be/-yBJpZ4l2WU
 
 ## Versions
 
