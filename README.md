@@ -1,16 +1,16 @@
 # Grup-8-Sat
 
+[![CC Grup 8: Roger Montia, Marc Giménez i Nora Fernández](img/portada.jpg)](https://youtu.be/-yBJpZ4l2WU)
+
 Projecte de comunicació entre un satèl·lit i una estació de terra fet amb dos Arduinos.
 
 El satèl·lit mesura la temperatura i la humitat amb un DHT11 i la distància als objectes que té a prop amb un sensor HC-SR04 muntat sobre un servomotor. També simula la seva posició en òrbita. Envia totes aquestes dades per ràdio LoRa a l'Arduino de terra, que les passa a l'ordinador i avisa de les alarmes amb LEDs i un brunzidor. A l'ordinador, un programa en Python mostra les gràfiques, el radar, l'òrbita i el registre del que ha anat passant. A més, rep paquets de satèl·lits reals a través de la xarxa TinyGS.
 
 Ciències de la Computació · Grup 8: Roger Montia, Marc Giménez i Nora Fernández.
 
-## Vídeos
+## Vídeo
 
-- Versió 1: https://www.youtube.com/watch?v=b4j67Jj1C08
-- Versió 2: https://www.youtube.com/watch?v=dPbrPl-H-1Q
-- Versió 3: https://youtu.be/G9eN251NBMU
+https://youtu.be/-yBJpZ4l2WU
 
 ## Versions
 
@@ -272,7 +272,7 @@ Cada test prova una sola part del sistema. Així, si alguna cosa falla, trobem d
 
 ## Declaració d'ús de la IA
 
-Hem fet servir sobretot Claude i ChatGPT, i Gemini per a la imatge del final del vídeo.
+Hem fet servir sobretot Claude i ChatGPT, i Gemini per a la imatge de la portada i la del final del vídeo.
 
 | Part | Ús de la IA |
 |---|---|
@@ -280,4 +280,4 @@ Hem fet servir sobretot Claude i ChatGPT, i Gemini per a la imatge del final del
 | README |Esquema general del ReadMe, i dibuix de l'esquema de connexions. |
 | Repositori | Ordenar les carpetes. |
 | Vídeo final |Música i so ben posats, Subtítols, Rètols dels apartats, i gravació de pantalla de la terminal per mostrar els missatges de pantalla i col·locació dels audios en els moments precisos|
-| Pòster del final del vídeo | Fet amb Gemini a partir de fotos nostres. |
+| Imatge de la portada i del final del vídeo | Fetes amb Gemini a partir de fotos nostres. Els textos els ha afegit Claude. |
