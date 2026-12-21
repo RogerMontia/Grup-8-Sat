@@ -260,6 +260,7 @@ Cada test prova una sola part del sistema. Així, si alguna cosa falla, trobem d
 | `Test_Alarmas` | Els 4 LEDs i el brunzidor de terra |
 | `Interficies_antigues` | Primeres versions de la interfície, que vam fer servir a les proves inicials |
 
+
 ## Problemes que hem trobat
 
 **El port sèrie ocupat.** Al principi el programa de Python no es podia connectar a l'Arduino i no enteníem per què. Era perquè teníem el monitor sèrie de l'Arduino IDE obert, i Windows no deixa que dos programes facin servir el mateix port alhora. Ara ho avisem a les instruccions.
@@ -272,6 +273,8 @@ Cada test prova una sola part del sistema. Així, si alguna cosa falla, trobem d
 **Escoltar satèl·lits reals.** Amb l'antena dins de casa, l'ESP32 no rebia cap paquet. Ens la vam endur al parc amb una bateria, i allà, en menys d'una hora, vam rebre 43 paquets de satèl·lits reals.
 
 **Llegir els paquets de TinyGS.** Cada satèl·lit envia les dades a la seva manera, i la majoria no publica el format. Per saber què volia dir cada byte, vam comparar els nostres paquets amb els valors que mostra la web de TinyGS. Ho hem aconseguit amb quatre satèl·lits; els altres paquets els mostrem com a dades sense identificar.
+
+**Comunicació binària entre LoRas** Degut a l'alta quantitat de dades que necessitavem enviar i rebre la comunicació entre LoRas es saturava.
 
 ## Declaració d'ús de la IA
 
