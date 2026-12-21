@@ -331,11 +331,11 @@ Cada test prova una sola part del sistema, i així, quan alguna cosa falla, veie
 
 **El sensor de distància.** A la prova del 19/12 el sensor de distància va deixar de respondre, i al final era un cable mal connectat. Per trobar errors així vam fer el `Test_Sensor_Distancia`.
 
-**Escoltar satèl·lits reals.** Amb l'antena dins de casa, l'ESP32 no rebia cap paquet. Ens la vam endur al parc amb una bateria, i allà, en menys d'una hora, vam rebre 43 paquets de satèl·lits reals.
+**Escoltar satèl·lits reals.** Al principi teníem l'antena a la finestra de casa, que és metàl·lica, i l'ESP32 no rebia res. A més, la primera antena que vam fer servir era molt poc potent. Amb l'antena de fil de coure i una bateria ens en vam anar al parc, i allà, en menys d'una hora, vam rebre 43 paquets de satèl·lits reals.
 
 **Llegir els paquets de TinyGS.** Cada satèl·lit envia les dades a la seva manera, i la majoria no publica el format. Per saber què volia dir cada byte, vam comparar els nostres paquets amb els valors que mostra la web de TinyGS. Ho hem aconseguit amb quatre satèl·lits; els altres paquets els mostrem com a dades sense identificar.
 
-**Comunicació binària entre els LoRa.** Necessitàvem enviar i rebre moltes dades, i la comunicació entre els LoRa se saturava. Ho vam resoldre passant els missatges de text a binari, que ocupen molts menys bytes.
+**Comunicació binària entre els LoRa.** Enviàvem tantes dades que la comunicació entre els LoRa se saturava, i llavors deixaven d'arribar missatges entre l'estació i el satèl·lit. Ho vam resoldre passant els missatges de text a binari, que ocupen molts menys bytes.
 
 ## Declaració d'ús de la IA
 
