@@ -112,7 +112,7 @@ Per rebre paquets de satèl·lits reals cal tenir una estació TinyGS pròpia. A
 
 ## Ús de la interfície
 
-![Finestra principal, amb els controls i les gràfiques de temperatura](img/interficie.png)
+![Finestra principal, amb els controls i les gràfiques de temperatura](img/interfaz.png)
 
 ### Control
 
