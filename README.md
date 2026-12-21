@@ -17,10 +17,10 @@ Ciències de la Computació · Grup 8: Roger Montia, Marc Giménez i Nora Ferná
 
 ## Versions
 
-- **Versió 1**: temperatura i humitat, gràfica a l'ordinador, botons per iniciar, parar i reprendre, alarma quan falla el sensor i LED de pèrdua de comunicació.
-- **Versió 2**: radar (sensor de distància amb servo), mitjana de les 10 últimes temperatures (calculada al satèl·lit o a terra), canvi dels períodes des de la interfície i protocol d'aplicació.
-- **Versió 3**: checksum per descartar els missatges que arriben alterats, simulació de l'òrbita amb gràfica 2D, mòduls LoRa en lloc del cable i registre d'esdeveniments (ordres, alarmes i observacions) guardat en un fitxer i consultable amb filtres.
-- **Versió 4 (final)**: els missatges passen de text a binari i ocupen molts menys bytes. Si el satèl·lit no confirma una ordre, es torna a enviar fins a 4 vegades. A terra hi ha 4 LEDs i un brunzidor que fa un so diferent per a cada alarma. El servo del radar ja no es mou a estrebades, i ara distingim entre "cap obstacle" i "el sensor no respon". L'òrbita, inclinada 30 graus, es veu en 3D i en 2D. I amb una ESP32 LoRa rebem paquets de satèl·lits reals de la xarxa TinyGS.
+- **Versió 1**: la primera. Només llegíem la temperatura i la humitat i les vèiem en una gràfica a l'ordinador. Tenia els botons d'iniciar, parar i reprendre, una alarma per si fallava el sensor i un LED per si es perdia la comunicació.
+- **Versió 2**: hi vam posar el radar (el sensor de distància damunt del servo) i la mitjana de les 10 últimes temperatures, que podem calcular al satèl·lit o a terra. També vam fer el protocol d'aplicació, i des de la interfície ja podíem canviar els períodes.
+- **Versió 3**: vam deixar el cable i vam passar a LoRa. Ara cada missatge porta checksum, i si arriba malament el llencem. El satèl·lit simula una òrbita, que dibuixem en 2D, i tot el que passa (ordres, alarmes, observacions) es guarda en un fitxer que després pots filtrar.
+- **Versió 4 (final)**: els missatges ara són binaris i ocupen molt menys. Si el satèl·lit no contesta una ordre, la tornem a enviar, fins a 4 vegades. A terra tenim 4 LEDs i un brunzidor amb un so per a cada alarma. El servo ja no va a estrebades, i ara sabem si no hi ha res davant o si és el sensor que no respon. L'òrbita, inclinada 30 graus, surt en 3D i en 2D. I amb una ESP32 LoRa escoltem satèl·lits de veritat a través de TinyGS.
 
 ## Fitxers
 
