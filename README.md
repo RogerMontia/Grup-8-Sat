@@ -1,6 +1,6 @@
 # Grup-8-Sat
 
-[![CC Grup 8: Roger Montia, Marc Giménez i Nora Fernández](img/portada.jpg)](https://youtu.be/-yBJpZ4l2WU)
+[![CC Grup 8: Roger Montia, Marc Giménez i Nora Fernández](img/portada_grup8.jpg)](https://youtu.be/-yBJpZ4l2WU)
 
 Projecte de comunicació entre un satèl·lit i una estació de terra fet amb dos Arduinos.
 
