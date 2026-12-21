@@ -4,7 +4,7 @@
 
 Projecte de comunicació entre un satèl·lit i una estació de terra fet amb dos Arduinos.
 
-El satèl·lit mesura la temperatura i la humitat amb un DHT11 i la distància als objectes que té a prop amb un sensor HC-SR04 muntat sobre un servomotor. També simula la seva posició en òrbita. Envia totes aquestes dades per ràdio LoRa a l'Arduino de terra, que les passa a l'ordinador i avisa de les alarmes amb LEDs i un brunzidor. A l'ordinador, un programa en Python mostra les gràfiques, el radar, l'òrbita i el registre del que ha anat passant. A més, rep paquets de satèl·lits reals a través de la xarxa TinyGS.
+El satèl·lit mesura la temperatura i la humitat amb un DHT11, i amb un sensor HC-SR04 muntat sobre un servo mira a quina distància té els objectes del voltant. També simula on seria si estigués en òrbita. Ho envia tot per ràdio LoRa a l'Arduino de terra, que ho passa a l'ordinador i avisa de les alarmes amb LEDs i un brunzidor. A l'ordinador, un programa en Python mostra les gràfiques, el radar, l'òrbita i el registre del que ha anat passant, i també rep paquets de satèl·lits reals de la xarxa TinyGS.
 
 Ciències de la Computació · Grup 8: Roger Montia, Marc Giménez i Nora Fernández.
 
@@ -20,7 +20,7 @@ Ciències de la Computació · Grup 8: Roger Montia, Marc Giménez i Nora Ferná
 - **Versió 1**: temperatura i humitat, gràfica a l'ordinador, botons per iniciar, parar i reprendre, alarma quan falla el sensor i LED de pèrdua de comunicació.
 - **Versió 2**: radar (sensor de distància amb servo), mitjana de les 10 últimes temperatures (calculada al satèl·lit o a terra), canvi dels períodes des de la interfície i protocol d'aplicació.
 - **Versió 3**: checksum per descartar els missatges que arriben alterats, simulació de l'òrbita amb gràfica 2D, mòduls LoRa en lloc del cable i registre d'esdeveniments (ordres, alarmes i observacions) guardat en un fitxer i consultable amb filtres.
-- **Versió 4 (final)**: protocol binari, perquè els missatges ocupin pocs bytes en lloc de text. Cada ordre es torna a enviar fins a 4 vegades si el satèl·lit no la confirma. A terra hi ha 4 LEDs i un brunzidor amb un so diferent per a cada alarma. El servo del radar ja no es mou a estrebades, i ara distingim "cap obstacle" de "el sensor no respon". L'òrbita, inclinada 30 graus, es veu en 3D i en 2D. I amb una ESP32 LoRa rebem paquets de satèl·lits reals de la xarxa TinyGS.
+- **Versió 4 (final)**: els missatges passen de text a binari i ocupen molts menys bytes. Si el satèl·lit no confirma una ordre, es torna a enviar fins a 4 vegades. A terra hi ha 4 LEDs i un brunzidor que fa un so diferent per a cada alarma. El servo del radar ja no es mou a estrebades, i ara distingim entre "cap obstacle" i "el sensor no respon". L'òrbita, inclinada 30 graus, es veu en 3D i en 2D. I amb una ESP32 LoRa rebem paquets de satèl·lits reals de la xarxa TinyGS.
 
 ## Fitxers
 
@@ -139,7 +139,7 @@ Dels paquets de TinyGS, quan en sabem el format, traiem dades de veritat: la tem
 
 | Radar | Satèl·lit real (TinyGS) |
 |---|---|
-| ![Radar amb els obstacles detectats](img/radar.png) | ![Paquet rebut del satèl·lits](img/satInt.png) |
+| ![Radar amb els obstacles detectats](img/radar.png) | ![Paquets rebuts dels satèl·lits reals](img/satInt.png) |
 
 ![Òrbita del satèl·lit en 3D i en 2D](img/orbita.png)
 
@@ -251,7 +251,7 @@ Des de la interfície es poden filtrar per dia, per hora i per tipus.
 
 ## Recepció de satèl·lits reals
 
-A més del nostre satèl·lit simulat, tenim una estació que escolta satèl·lits que ara mateix són en òrbita. Forma part de [TinyGS](https://tinygs.com), una xarxa oberta d'estacions de tot el món que comparteixen els paquets que reben.
+A més del satèl·lit simulat, escoltem satèl·lits de veritat, dels que ara mateix són en òrbita. La nostra estació forma part de [TinyGS](https://tinygs.com), una xarxa oberta d'estacions de tot el món que comparteixen els paquets que reben.
 
 ### L'antena i la placa
 
@@ -293,7 +293,7 @@ El 20/12, entre les 11:27 i les 12:11, el programa va guardar 43 paquets:
 | MorSat-1 | 1 | 435,00 | -125,5 |
 | Surv_CSTP_261114_A | 1 | 436,91 | -135,0 |
 
-Són senyals molt febles, i 37 dels 43 paquets van arribar per sota del nivell del soroll. LoRa els pot llegir igualment perquè escampa cada bit en un senyal llarg. A canvi és lent: un paquet de 100 bytes del Tianqi-25 triga 1,026 segons a arribar.
+Són senyals molt febles: 37 dels 43 paquets van arribar per sota del nivell del soroll. LoRa els pot llegir igualment perquè escampa cada bit en un senyal llarg, però això el fa lent. Un paquet de 100 bytes del Tianqi-25 triga 1,026 segons a arribar.
 
 ![Paquets de la nostra estació els últims 30 dies, segons TinyGS](img/tinygs_paquets.png)
 
@@ -307,11 +307,11 @@ Al mapa, l'antena verda és la nostra estació i cada punt és la posició d'un 
 
 ![Fitxa d'un paquet del Tianqi-25 a la web de TinyGS](img/tinygs_tianqi25.jpg)
 
-Aquest és un dels paquets del Tianqi-25, rebut el 20/12 a les 12:11, quan el satèl·lit era a 897 km d'altura. A la vista hexadecimal es veuen els 100 bytes que va enviar, que comencen per `EB FC E8 10` i són els mateixos que va guardar el nostre programa. Aquest en concret porta gairebé tot zeros, i per això l'òrbita surt a 0. Al mapa hi ha les altres estacions que també el van rebre.
+Aquest és un dels paquets del Tianqi-25, rebut el 20/12 a les 12:11, quan el satèl·lit era a 897 km d'altura. A la vista hexadecimal es veuen els 100 bytes que va enviar. Comencen per `EB FC E8 10`, i són els mateixos que va guardar el nostre programa. Aquest en concret porta gairebé tot zeros, i per això l'òrbita surt a 0. Al mapa hi ha les altres estacions que també el van rebre.
 
 ## Tests
 
-Cada test prova una sola part del sistema. Així, si alguna cosa falla, trobem de seguida si és un cable mal posat o un component espatllat. A la [guia dels tests](Tests/README_tests.md) s'explica com fer-los servir.
+Cada test prova una sola part del sistema, i així, quan alguna cosa falla, veiem de seguida si és un cable mal posat o un component espatllat. La [guia dels tests](Tests/README_tests.md) explica com fer-los servir.
 
 | Test | Què comprova |
 |---|---|
@@ -323,14 +323,13 @@ Cada test prova una sola part del sistema. Així, si alguna cosa falla, trobem d
 | `Test_Ficheros` | Que les dades es guarden als fitxers de la carpeta `Datos/` |
 | `Interficies_antigues` | Primeres versions de la interfície, que vam fer servir a les proves inicials |
 
-
 ## Problemes que hem trobat
 
-**El port sèrie ocupat.** Al principi el programa de Python no es podia connectar a l'Arduino i no enteníem per què. Era perquè teníem el monitor sèrie de l'Arduino IDE obert, i Windows no deixa que dos programes facin servir el mateix port alhora. Ara ho avisem a les instruccions.
+**El port sèrie ocupat.** Al principi el programa de Python no es podia connectar a l'Arduino. Teníem el monitor sèrie de l'Arduino IDE obert, i Windows no deixa que dos programes facin servir el mateix port alhora. Ho vam solucionar tancant el monitor sèrie i posant a `device` el port correcte.
 
 **Els 5 V i el mòdul LoRa.** L'Arduino treballa a 5 V i el mòdul LoRa a 3,3 V. Connectar el TX de l'Arduino directament al RXD del mòdul el podia fer funcionar malament, així que hi vam posar un divisor de tensió.
 
-**El sensor de distància.** A la prova del 19/12 el sensor de distància va deixar de respondre. No era el codi: era un cable mal connectat. Per trobar errors així vam fer el `Test_Sensor_Distancia`.
+**El sensor de distància.** A la prova del 19/12 el sensor de distància va deixar de respondre, i al final era un cable mal connectat. Per trobar errors així vam fer el `Test_Sensor_Distancia`.
 
 **Escoltar satèl·lits reals.** Amb l'antena dins de casa, l'ESP32 no rebia cap paquet. Ens la vam endur al parc amb una bateria, i allà, en menys d'una hora, vam rebre 43 paquets de satèl·lits reals.
 
