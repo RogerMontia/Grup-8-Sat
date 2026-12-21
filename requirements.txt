@@ -1,4 +1,6 @@
-pyserial
+// Llibreries necessàries per obrir el programa
+
+pyserial 
 matplotlib
 numpy
 paho-mqtt>=2.0
