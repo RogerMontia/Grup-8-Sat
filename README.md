@@ -318,6 +318,9 @@ Cada test prova una sola part del sistema. Així, si alguna cosa falla, trobem d
 | `Test_Sensor_Distancia` | El sensor HC-SR04, amb calibratge a 20 cm |
 | `Test_LoRa_Satelit` i `Test_LoRa_Terra` | L'enllaç de ràdio entre les dues plaques |
 | `Test_Alarmas` | Els 4 LEDs i el brunzidor de terra |
+| `Test_Gràfiques` | Les gràfiques de temperatura, del radar i de l'òrbita en 3D |
+| `Test_Checksum` | Que l'ordinador descarta els missatges amb el checksum incorrecte |
+| `Test_Ficheros` | Que les dades es guarden als fitxers de la carpeta `Datos/` |
 | `Interficies_antigues` | Primeres versions de la interfície, que vam fer servir a les proves inicials |
 
 
@@ -327,14 +330,13 @@ Cada test prova una sola part del sistema. Així, si alguna cosa falla, trobem d
 
 **Els 5 V i el mòdul LoRa.** L'Arduino treballa a 5 V i el mòdul LoRa a 3,3 V. Connectar el TX de l'Arduino directament al RXD del mòdul el podia fer funcionar malament, així que hi vam posar un divisor de tensió.
 
-
 **El sensor de distància.** A la prova del 19/12 el sensor de distància va deixar de respondre. No era el codi: era un cable mal connectat. Per trobar errors així vam fer el `Test_Sensor_Distancia`.
 
 **Escoltar satèl·lits reals.** Amb l'antena dins de casa, l'ESP32 no rebia cap paquet. Ens la vam endur al parc amb una bateria, i allà, en menys d'una hora, vam rebre 43 paquets de satèl·lits reals.
 
 **Llegir els paquets de TinyGS.** Cada satèl·lit envia les dades a la seva manera, i la majoria no publica el format. Per saber què volia dir cada byte, vam comparar els nostres paquets amb els valors que mostra la web de TinyGS. Ho hem aconseguit amb quatre satèl·lits; els altres paquets els mostrem com a dades sense identificar.
 
-**Comunicació binària entre LoRas** Degut a l'alta quantitat de dades que necessitavem enviar i rebre la comunicació entre LoRas es saturava.
+**Comunicació binària entre els LoRa.** Necessitàvem enviar i rebre moltes dades, i la comunicació entre els LoRa se saturava. Ho vam resoldre passant els missatges de text a binari, que ocupen molts menys bytes.
 
 ## Declaració d'ús de la IA
 
