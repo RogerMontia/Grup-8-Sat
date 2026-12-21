@@ -30,7 +30,7 @@ Ciències de la Computació · Grup 8: Roger Montia, Marc Giménez i Nora Ferná
 | `Recepció/Arduino_tierra.ino` | Arduino de terra: fa de pont entre la ràdio i l'ordinador i controla els LEDs i el brunzidor. |
 | `Recepció/python_tierra.py` | Interfície gràfica: gràfiques, radar, òrbita, controls, registre d'esdeveniments i TinyGS. |
 | `requirements.txt` | Llibreries de Python necessàries. |
-| [`Tests/`](Tests/README.md) | Programes de prova, amb una guia per fer-los servir. |
+| [`Tests/`](Tests/README_tests.md) | Programes de prova, amb una guia per fer-los servir. |
 | `img/` | Imatges d'aquest README. |
 
 El programa crea la carpeta `Datos/` i hi guarda les mesures, les alarmes i els esdeveniments (`eventos.txt`).
@@ -251,7 +251,7 @@ Des de la interfície es poden filtrar per dia, per hora i per tipus.
 
 ## Tests
 
-Cada test prova una sola part del sistema. Així, si alguna cosa falla, trobem de seguida si és un cable mal posat o un component espatllat. A la [guia dels tests](Tests/README.md) s'explica com fer-los servir.
+Cada test prova una sola part del sistema. Així, si alguna cosa falla, trobem de seguida si és un cable mal posat o un component espatllat. A la [guia dels tests](Tests/README_tests.md) s'explica com fer-los servir.
 
 | Test | Què comprova |
 |---|---|
